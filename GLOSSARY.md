@@ -13,8 +13,16 @@ Etwas Einmaliges, das zu erledigen ist und im Dashboard gepflegt wird. Einmal ab
 _Avoid_: Todo, Task
 
 **Hausarbeit**:
-Eine wiederkehrende Arbeit im Haushalt, die nach dem Abhaken später erneut ansteht.
+Eine wiederkehrende Arbeit im Haushalt, die nach ihrem eigenen Rhythmus an festen Tagen ansteht.
 _Avoid_: Haushaltsaufgabe, Putzplan
+
+**Rhythmus**:
+Die Regel, nach der eine Hausarbeit ansteht: alle X Tage, Wochen oder Monate ab einem Startdatum. Er verschiebt sich nicht, wenn die Arbeit zu spät erledigt wird.
+_Avoid_: Intervall, Wiederholung
+
+**Überfällig**:
+Zustand einer Aufgabe oder Hausarbeit, deren Fälligkeitstag vorbei ist, ohne dass sie abgehakt wurde.
+_Avoid_: Verpasst, verspätet
 
 **Haushaltsliste**:
 Die Gesamtheit aller Hausarbeiten. Einkäufe und Vorräte gehören nicht dazu.
