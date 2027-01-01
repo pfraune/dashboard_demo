@@ -9,7 +9,7 @@ Ein Eintrag aus einem externen Kalender. Er wird dort gepflegt und im Dashboard 
 _Avoid_: Event, Ereignis
 
 **Aufgabe**:
-Etwas Einmaliges, das zu erledigen ist und im Dashboard gepflegt wird. Einmal abgehakt, ist sie endgültig erledigt.
+Etwas Einmaliges, das zu erledigen ist und im Dashboard gepflegt wird. Abgehakt lässt sie sich bis Mitternacht wieder öffnen, danach ist sie endgültig erledigt.
 _Avoid_: Todo, Task
 
 **Hausarbeit**:
