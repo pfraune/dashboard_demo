@@ -34,9 +34,19 @@
 	});
 
 	const reiter = [
-		{ pfad: '/', name: 'Heute', eingabezeile: true },
-		{ pfad: '/aufgaben', name: 'Aufgaben', eingabezeile: true },
-		{ pfad: '/haushalt', name: 'Haushalt', eingabezeile: false }
+		{ pfad: '/', name: 'Heute', eingabezeile: true, zahl: () => 0 },
+		{
+			pfad: '/aufgaben',
+			name: 'Aufgaben',
+			eingabezeile: true,
+			zahl: () => data.ueberfaellig.aufgaben
+		},
+		{
+			pfad: '/haushalt',
+			name: 'Haushalt',
+			eingabezeile: false,
+			zahl: () => data.ueberfaellig.haushalt
+		}
 	] as const;
 	const aktiv = $derived(reiter.find(({ pfad }) => pfad === page.url.pathname));
 
@@ -86,7 +96,7 @@
 		<NeueHausarbeit />
 	{/if}
 	<nav aria-label="Bereiche">
-		{#each reiter as { pfad, name } (pfad)}
+		{#each reiter as { pfad, name, zahl } (pfad)}
 			<a
 				href={pfad}
 				aria-current={aktiv?.pfad === pfad ? 'page' : undefined}
@@ -94,8 +104,8 @@
 			>
 				<span>
 					{name}
-					{#if pfad === '/aufgaben' && data.ueberfaellig}
-						<span class="zahl">{data.ueberfaellig}<span class="vorgelesen"> überfällig</span></span>
+					{#if zahl()}
+						<span class="zahl">{zahl()}<span class="vorgelesen"> überfällig</span></span>
 					{/if}
 				</span>
 			</a>

@@ -3,6 +3,7 @@
 	import type { Tag } from '#lib/regeln/datum.ts';
 	import type { Eintrag } from '#lib/regeln/eintrag.ts';
 	import { istUeberfaellig } from '#lib/regeln/faelligkeit.ts';
+	import { istErledigt } from '#lib/regeln/haken.ts';
 	import { datumAus, rhythmustext, ueberfaelligSeit } from './datumstext.ts';
 	import { formularOeffner } from './formular.ts';
 	import { speicherung } from './speicherung.svelte.ts';
@@ -21,13 +22,15 @@
 	const kennung = $props.id();
 	const stand = speicherung();
 	const oeffneFormular = formularOeffner();
-	const eintraege = $derived(stand.mitAenderungen(geladen));
+	const eintraege = $derived(stand.mitAenderungen(geladen, heute));
 
-	/** z. B. „überfällig seit gestern“ oder „fällig Sa., 9. Jan. · jeden Samstag“ */
-	function zeitangabe(eintrag: Eintrag, ueberfaellig: boolean): string {
+	/** z. B. „überfällig seit gestern“ , „fällig Sa., 9. Jan. · jeden Samstag“ oder „wieder morgen“ */
+	function zeitangabe(eintrag: Eintrag, erledigt: boolean, ueberfaellig: boolean): string {
 		const teile: string[] = [];
 		const istHausarbeit = eintrag.art === 'hausarbeit';
-		if (eintrag.faelligAm && ueberfaellig) {
+		if (istHausarbeit && erledigt) {
+			teile.push(`wieder ${datumAus(eintrag.faelligAm, heute)}`);
+		} else if (eintrag.faelligAm && ueberfaellig) {
 			teile.push(ueberfaelligSeit(eintrag.faelligAm, heute));
 		} else if (eintrag.faelligAm && einzelheiten) {
 			teile.push((istHausarbeit ? 'fällig ' : '') + datumAus(eintrag.faelligAm, heute));
@@ -43,18 +46,18 @@
 		{#if eintraege.length}
 			<ul>
 				{#each eintraege as eintrag (`${eintrag.art}-${eintrag.id}`)}
-					{const erledigt = $derived(
-						eintrag.art === 'aufgabe' &&
-							stand.istErledigt(eintrag.id, eintrag.erledigtAm !== null)
-					)}
+					{const erledigt = $derived(istErledigt(eintrag, heute))}
 					{const ueberfaellig = $derived(!erledigt && istUeberfaellig(eintrag.faelligAm, heute))}
-					{const zeit = $derived(zeitangabe(eintrag, ueberfaellig))}
-					<li class={{ erledigt, ueberfaellig }}>
-						{#if eintrag.art === 'aufgabe'}
+					{const zeit = $derived(zeitangabe(eintrag, erledigt, ueberfaellig))}
+					<li class={[eintrag.art, { erledigt, ueberfaellig }]}>
+						<!-- Hausarbeiten lassen sich erst ab ihrem Fälligkeitstag abhaken. -->
+						{#if eintrag.art === 'aufgabe' || erledigt || eintrag.faelligAm <= heute}
 							<form
 								method="post"
-								action={erledigt ? '?/oeffnen' : '?/abhaken'}
-								{@attach enhance((formular) => stand.hake(formular, eintrag.id, !erledigt))}
+								action="{eintrag.art === 'aufgabe' ? '' : '/haushalt'}?/{erledigt
+									? 'oeffnen'
+									: 'abhaken'}"
+								{@attach enhance((formular) => stand.hake(formular, eintrag, !erledigt))}
 							>
 								<input type="hidden" name="id" value={eintrag.id} />
 								<button
@@ -125,7 +128,7 @@
 		padding: 0;
 	}
 
-	/* Aufgaben haben runde Kästchen. */
+	/* Aufgaben haben runde Kästchen, Hausarbeiten eckige. */
 	i {
 		display: grid;
 		place-items: center;
@@ -133,6 +136,10 @@
 		height: 26px;
 		border: 2px solid var(--soft);
 		border-radius: 50%;
+	}
+
+	.hausarbeit i {
+		border-radius: 8px;
 	}
 
 	.erledigt i {

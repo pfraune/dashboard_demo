@@ -84,9 +84,12 @@ for (const [design, hintergrund] of [
 			await legeHausarbeitAn(page, { titel: 'Müll rausstellen', start: '2026-12-31' });
 			await legeHausarbeitAn(page, { titel: 'Staubsaugen' });
 			await legeHausarbeitAn(page, { titel: 'Bad putzen', start: '2027-01-02' });
+			await kaestchen(page, 'Staubsaugen').click();
+			await expect(page.getByRole('button', { name: 'Rückgängig' })).toBeVisible();
 			for (const seite of ['/haushalt', '/']) {
 				await page.goto(seite);
 				await expect(page.getByRole('listitem')).toHaveCount(3);
+				await expect(kaestchen(page, 'Staubsaugen')).toBeChecked();
 				await pruefeKontraste(page);
 			}
 			const formular = await oeffneFormular(page, 'Bad putzen', 'Hausarbeit');

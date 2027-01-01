@@ -1,5 +1,5 @@
 import { istTag, monateSpaeter, monateZwischen, tageSpaeter, tageZwischen, type Tag } from './datum';
-import { nachFaelligkeit } from './faelligkeit';
+import { istUeberfaellig, nachFaelligkeit } from './faelligkeit';
 import { TITEL_FEHLT } from './eintrag';
 
 /** Die wählbaren Einheiten eines Rhythmus, mit der Beschriftung. */
@@ -31,6 +31,8 @@ export interface Hausarbeit {
 	rhythmus: Rhythmus;
 	/** Alle Fälligkeitstage bis einschließlich diesem sind erledigt, leer ohne Erledigung */
 	erledigtBis: Tag | null;
+	/** `erledigtBis` vor dem letzten Abhaken, damit Wiederöffnen den alten Stand herstellt */
+	davorErledigtBis: Tag | null;
 	/** Ergibt sich aus Rhythmus und `erledigtBis` */
 	faelligAm: Tag;
 }
@@ -108,12 +110,50 @@ export function startVorschlag(
 	);
 }
 
+/** Was die Regeln zum Abhaken von einer Hausarbeit wissen müssen */
+type Stand = Pick<Hausarbeit, 'rhythmus' | 'erledigtBis' | 'davorErledigtBis' | 'faelligAm'>;
+
+/** Heute Abgehaktes ist bis Mitternacht zu sehen und lässt sich so lange wieder öffnen. */
+export const istHeuteErledigt = (
+	{ erledigtBis }: Pick<Hausarbeit, 'erledigtBis'>,
+	heute: Tag
+): boolean => erledigtBis === heute;
+
+/** Erledigt alles, was bis heute fällig war. Liefert nichts, wenn die Hausarbeit noch nicht wieder fällig ist. */
+export function hakeHausarbeitAb<H extends Stand>(hausarbeit: H, heute: Tag): H | undefined {
+	if (hausarbeit.faelligAm > heute) return;
+	return {
+		...hausarbeit,
+		erledigtBis: heute,
+		davorErledigtBis: hausarbeit.erledigtBis,
+		faelligAm: naechsterFaelligkeitstag(hausarbeit.rhythmus, heute)
+	};
+}
+
+/** Stellt den Stand vor dem Abhaken her. Liefert nichts, wenn die Hausarbeit nicht heute abgehakt wurde. */
+export function oeffneHausarbeit<H extends Stand>(hausarbeit: H, heute: Tag): H | undefined {
+	if (!istHeuteErledigt(hausarbeit, heute)) return;
+	const erledigtBis = hausarbeit.davorErledigtBis;
+	return {
+		...hausarbeit,
+		erledigtBis,
+		davorErledigtBis: null,
+		faelligAm: naechsterFaelligkeitstag(hausarbeit.rhythmus, erledigtBis)
+	};
+}
+
 /** Verteilt Hausarbeiten auf die Abschnitte der Oberfläche, jeweils mit der ältesten Fälligkeit zuerst. */
-export function ordneHausarbeiten<H extends { faelligAm: Tag }>(hausarbeiten: H[], heute: Tag) {
-	const sortiert = nachFaelligkeit(hausarbeiten);
+export function ordneHausarbeiten<H extends Pick<Hausarbeit, 'faelligAm' | 'erledigtBis'>>(
+	hausarbeiten: H[],
+	heute: Tag
+) {
+	const alle = nachFaelligkeit(hausarbeiten);
+	const sortiert = alle.filter((hausarbeit) => !istHeuteErledigt(hausarbeit, heute));
 	const morgen = tageSpaeter(heute, 1);
 	return {
 		jetztDran: sortiert.filter(({ faelligAm }) => faelligAm <= heute),
+		ueberfaellig: sortiert.filter(({ faelligAm }) => istUeberfaellig(faelligAm, heute)),
+		erledigt: alle.filter((hausarbeit) => istHeuteErledigt(hausarbeit, heute)),
 		morgen: sortiert.filter(({ faelligAm }) => faelligAm === morgen),
 		spaeter: sortiert.filter(({ faelligAm }) => faelligAm > heute)
 	};

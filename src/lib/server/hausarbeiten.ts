@@ -1,15 +1,23 @@
+import { tagInBerlin } from '#lib/regeln/datum.ts';
 import {
 	aendereHausarbeit,
+	hakeHausarbeitAb,
+	istHeuteErledigt,
 	naechsterFaelligkeitstag,
+	oeffneHausarbeit,
 	type Hausarbeit,
 	type Hausarbeitsangaben,
 	type Rhythmus
 } from '#lib/regeln/hausarbeiten.ts';
 import { datenbank } from './datenbank.ts';
+import { heute, jetzt } from './uhr.ts';
 
-type Zeile = Pick<Hausarbeit, 'id' | 'titel' | 'notiz' | 'erledigtBis'> & Rhythmus;
+type Zeile = Pick<Hausarbeit, 'id' | 'titel' | 'notiz' | 'erledigtBis' | 'davorErledigtBis'> &
+	Rhythmus;
 
-const SPALTEN = 'id, titel, notiz, start, anzahl, einheit, erledigt_bis AS erledigtBis';
+const SPALTEN = `id, titel, notiz, start, anzahl, einheit, erledigt_bis AS erledigtBis,
+	(SELECT davor_erledigt_bis FROM hausarbeit_erledigung WHERE hausarbeit_id = hausarbeit.id
+	ORDER BY id DESC LIMIT 1) AS davorErledigtBis`;
 
 const ausZeile = ({ start, anzahl, einheit, erledigtBis, ...zeile }: Zeile): Hausarbeit => {
 	const rhythmus = { start, anzahl, einheit };
@@ -29,6 +37,13 @@ export function alleHausarbeiten(): Hausarbeit[] {
 		.map(ausZeile);
 }
 
+function finde(id: number): Hausarbeit | undefined {
+	const zeile = datenbank()
+		.prepare<[number], Zeile>(`SELECT ${SPALTEN} FROM hausarbeit WHERE id = ?`)
+		.get(id);
+	return zeile && ausZeile(zeile);
+}
+
 export function speichereHausarbeit({ titel, notiz, rhythmus }: Hausarbeitsangaben) {
 	datenbank()
 		.prepare('INSERT INTO hausarbeit (titel, notiz, start, anzahl, einheit) VALUES (?, ?, ?, ?, ?)')
@@ -37,12 +52,10 @@ export function speichereHausarbeit({ titel, notiz, rhythmus }: Hausarbeitsangab
 
 /** Liefert `false`, wenn es die Hausarbeit nicht mehr gibt. */
 export function speichereAenderung(id: number, angaben: Hausarbeitsangaben): boolean {
-	const zeile = datenbank()
-		.prepare<[number], Zeile>(`SELECT ${SPALTEN} FROM hausarbeit WHERE id = ?`)
-		.get(id);
-	if (!zeile) return false;
+	const hausarbeit = finde(id);
+	if (!hausarbeit) return false;
 
-	const { titel, notiz, rhythmus, erledigtBis } = aendereHausarbeit(ausZeile(zeile), angaben);
+	const { titel, notiz, rhythmus, erledigtBis } = aendereHausarbeit(hausarbeit, angaben);
 	datenbank()
 		.prepare(
 			`UPDATE hausarbeit SET titel = ?, notiz = ?, start = ?, anzahl = ?, einheit = ?, erledigt_bis = ?
@@ -52,7 +65,52 @@ export function speichereAenderung(id: number, angaben: Hausarbeitsangaben): boo
 	return true;
 }
 
-/** Endgültig. Ein zweites Löschen, etwa nach einer verlorenen Antwort, ist kein Fehler. */
+const speichereErledigtBis = ({ id, erledigtBis }: Hausarbeit) =>
+	datenbank().prepare('UPDATE hausarbeit SET erledigt_bis = ? WHERE id = ?').run(erledigtBis, id);
+
+/**
+ * Liefert den neuen Stand oder den Grund, warum es nicht geht. Ein zweites Abhaken am selben Tag, etwa nach einer
+ * verlorenen Antwort, lässt das erste stehen.
+ */
+export function speichereAbhaken(id: number): Hausarbeit | 'fehlt' | 'nichtFaellig' {
+	const zeitpunkt = jetzt();
+	const tag = tagInBerlin(zeitpunkt);
+	const hausarbeit = finde(id);
+	if (!hausarbeit) return 'fehlt';
+	if (istHeuteErledigt(hausarbeit, tag)) return hausarbeit;
+	const erledigt = hakeHausarbeitAb(hausarbeit, tag);
+	if (!erledigt) return 'nichtFaellig';
+
+	datenbank().transaction(() => {
+		datenbank()
+			.prepare(
+				'INSERT INTO hausarbeit_erledigung (hausarbeit_id, erledigt_am, davor_erledigt_bis) VALUES (?, ?, ?)'
+			)
+			.run(id, zeitpunkt.toISOString(), erledigt.davorErledigtBis);
+		speichereErledigtBis(erledigt);
+	})();
+	return erledigt;
+}
+
+/** Liefert `false`, wenn die Hausarbeit nicht heute abgehakt wurde. */
+export function speichereOeffnen(id: number): boolean {
+	const hausarbeit = finde(id);
+	const offen = hausarbeit && oeffneHausarbeit(hausarbeit, heute());
+	if (!offen) return false;
+
+	datenbank().transaction(() => {
+		datenbank()
+			.prepare(
+				`DELETE FROM hausarbeit_erledigung
+				WHERE id = (SELECT max(id) FROM hausarbeit_erledigung WHERE hausarbeit_id = ?)`
+			)
+			.run(id);
+		speichereErledigtBis(offen);
+	})();
+	return true;
+}
+
+/** Endgültig, auch für die Erledigungen. Ein zweites Löschen, etwa nach einer verlorenen Antwort, ist kein Fehler. */
 export function loescheHausarbeit(id: number) {
 	datenbank().prepare('DELETE FROM hausarbeit WHERE id = ?').run(id);
 }

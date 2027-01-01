@@ -15,13 +15,13 @@
 			<div class="meldung">
 				<p>{text}</p>
 				{#if rueckgaengig !== undefined}
-					<!-- Mit Pfad, weil die Meldung auch über dem Reiter Haushalt steht. -->
+					<!-- Mit Pfad, weil die Meldung über allen Reitern steht. -->
 					<form
 						method="post"
-						action="/aufgaben?/oeffnen"
+						action="{rueckgaengig.art === 'aufgabe' ? '/aufgaben' : '/haushalt'}?/oeffnen"
 						{@attach enhance((formular) => stand.hake(formular, rueckgaengig, false))}
 					>
-						<input type="hidden" name="id" value={rueckgaengig} />
+						<input type="hidden" name="id" value={rueckgaengig.id} />
 						<button>Rückgängig</button>
 					</form>
 				{/if}

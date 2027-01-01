@@ -2,7 +2,10 @@ import type { SubmitFunction } from '$app/forms';
 import { refreshAll } from '$app/navigation';
 import { createContext } from 'svelte';
 import { SvelteMap } from 'svelte/reactivity';
+import type { Tag } from '#lib/regeln/datum.ts';
 import type { Eintrag } from '#lib/regeln/eintrag.ts';
+import { mitHaken } from '#lib/regeln/haken.ts';
+import { datumAus } from './datumstext.ts';
 
 const NICHT_GESPEICHERT = 'Nicht gespeichert, erneut versuchen';
 const HOECHSTENS_WARTEN = 15_000;
@@ -11,10 +14,12 @@ const ERNEUT_LADEN_NACH = 5_000;
 
 type Formular = Parameters<SubmitFunction>[0];
 
+type Kennung = Pick<Eintrag, 'art' | 'id'>;
+
 interface Hinweis {
 	text: string;
-	/** Aufgabe, die „Rückgängig“ wieder öffnet */
-	rueckgaengig?: number;
+	/** Eintrag, den „Rückgängig“ wieder öffnet */
+	rueckgaengig?: Kennung;
 }
 
 interface Fehler {
@@ -22,14 +27,22 @@ interface Fehler {
 	seit: number;
 }
 
-/** Was gespeichert wird: eine neue Aufgabe, das offene Formular oder das Kästchen der Aufgabe mit dieser Kennung */
-type Gegenstand = 'neueAufgabe' | 'formular' | number;
+type Schluessel = `${Eintrag['art']}-${number}`;
+
+/** Was gespeichert wird: eine neue Aufgabe, das offene Formular oder das Kästchen eines Eintrags */
+type Gegenstand = 'neueAufgabe' | 'formular' | Schluessel;
 
 /** Was im Formular gespeichert wurde */
 export type Aenderung = Partial<Eintrag> | 'geloescht';
 
 /** Aufgaben und Hausarbeiten zählen ihre Kennungen getrennt. */
-const schluessel = ({ art, id }: Pick<Eintrag, 'art' | 'id'>) => `${art}-${id}`;
+const schluessel = ({ art, id }: Kennung): Schluessel => `${art}-${id}`;
+
+/** Bei Hausarbeiten nennt die Anwendung den Tag, an dem sie wieder anstehen. */
+const erledigtText = (daten?: { heute?: Tag | null; wiederAm?: Tag }) =>
+	daten?.heute && daten.wiederAm
+		? `Erledigt, wieder ${datumAus(daten.wiederAm, daten.heute)}`
+		: 'Erledigt';
 
 interface Haken {
 	erledigt: boolean;
@@ -60,9 +73,9 @@ export class Speicherung {
 	/** Verschwindet von selbst. */
 	hinweis = $state<Hinweis>();
 	/** Angetippte Kästchen, bis der neue Stand geladen ist. */
-	#haken = new SvelteMap<number, Haken>();
+	#haken = new SvelteMap<Schluessel, Haken>();
 	/** Im Formular Gespeichertes, bis der neue Stand geladen ist. */
-	#aenderungen = new SvelteMap<string, Aenderung>();
+	#aenderungen = new SvelteMap<Schluessel, Aenderung>();
 	#ausblenden: ReturnType<typeof setTimeout> | undefined;
 	#erneutLaden: ReturnType<typeof setTimeout> | undefined;
 	#lauf = 0;
@@ -97,7 +110,7 @@ export class Speicherung {
 	}
 
 	#zeigeFehler(gegenstand: Gegenstand, text: string) {
-		// „Rückgängig“ für eine andere Aufgabe bleibt daneben stehen.
+		// „Rückgängig“ für einen anderen Eintrag bleibt daneben stehen.
 		if (this.hinweis?.rueckgaengig === undefined) this.hinweis = undefined;
 		this.#fehler.set(gegenstand, { text, seit: Date.now() });
 	}
@@ -122,7 +135,11 @@ export class Speicherung {
 			gespeichert,
 			gescheitert,
 			fehlertext = NICHT_GESPEICHERT
-		}: { gespeichert: () => void; gescheitert: () => void; fehlertext?: string }
+		}: {
+			gespeichert: (daten?: Record<string, unknown>) => void;
+			gescheitert: () => void;
+			fehlertext?: string;
+		}
 	): Awaited<ReturnType<SubmitFunction>> {
 		this.#raeumeFehlerAuf(gegenstand);
 		this.hinweis = undefined;
@@ -138,7 +155,7 @@ export class Speicherung {
 			// Bewusst ohne `update`: Es ersetzt bei Fehlern die Seite samt Text und springt nach einem
 			// Reiterwechsel zurück.
 			if (result.type === 'success') {
-				gespeichert();
+				gespeichert(result.data);
 			} else {
 				gescheitert();
 				const grund = result.type === 'failure' ? result.data?.meldung : undefined;
@@ -154,38 +171,47 @@ export class Speicherung {
 		this.#aenderungen.set(schluessel(eintrag), aenderung);
 	}
 
-	/** Die geladenen Einträge mit allem, was seitdem gespeichert wurde. Sonst öffnet das Formular einen alten Stand. */
-	mitAenderungen(geladen: Eintrag[]): Eintrag[] {
+	/**
+	 * Die geladenen Einträge mit allem, was seitdem gespeichert wurde. Sonst öffnet das Formular einen alten Stand.
+	 * Kästchen stehen sofort so, wie sie angetippt wurden.
+	 */
+	mitAenderungen(geladen: Eintrag[], heute: Tag): Eintrag[] {
 		return geladen.flatMap((eintrag) => {
 			const aenderung = this.#aenderungen.get(schluessel(eintrag));
-			return aenderung === 'geloescht' ? [] : [{ ...eintrag, ...aenderung } as Eintrag];
+			if (aenderung === 'geloescht') return [];
+			const geaendert = { ...eintrag, ...aenderung } as Eintrag;
+			const haken = this.#haken.get(schluessel(eintrag));
+			return [haken ? mitHaken(geaendert, haken.erledigt, heute) : geaendert];
 		});
 	}
 
-	/** Zeigt das Kästchen sofort so, wie es angetippt wurde. */
-	istErledigt(id: number, geladen: boolean): boolean {
-		return this.#haken.get(id)?.erledigt ?? geladen;
-	}
-
-	hake(formular: Formular, id: number, erledigt: boolean): ReturnType<SubmitFunction> {
-		const vorher = this.#haken.get(id);
+	hake(
+		formular: Formular,
+		{ art, id }: Kennung,
+		erledigt: boolean
+	): ReturnType<SubmitFunction> {
+		const eintrag = { art, id };
+		const gegenstand = schluessel(eintrag);
+		const vorher = this.#haken.get(gegenstand);
 		if (vorher?.gespeichert === false) {
 			this.zeigeHinweis({ text: 'Wird noch gespeichert' });
 			return formular.cancel();
 		}
 		const haken: Haken = { erledigt, gespeichert: false };
-		this.#haken.set(id, haken);
+		this.#haken.set(gegenstand, haken);
 
-		return this.sende(formular, id, {
-			gespeichert: () => {
+		return this.sende(formular, gegenstand, {
+			gespeichert: (daten) => {
 				haken.gespeichert = true;
 				this.zeigeHinweis(
-					erledigt ? { text: 'Erledigt', rueckgaengig: id } : { text: 'Wieder offen' }
+					erledigt
+						? { text: erledigtText(daten), rueckgaengig: eintrag }
+						: { text: 'Wieder offen' }
 				);
 			},
 			gescheitert: () => {
-				if (vorher) this.#haken.set(id, vorher);
-				else this.#haken.delete(id);
+				if (vorher) this.#haken.set(gegenstand, vorher);
+				else this.#haken.delete(gegenstand);
 			}
 		});
 	}
