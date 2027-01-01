@@ -1,0 +1,23 @@
+/** Ein reines Datum ohne Uhrzeit, geschrieben als JJJJ-MM-TT. Lässt sich als Text vergleichen. */
+export type Tag = string;
+
+const berlin = new Intl.DateTimeFormat('en-CA', {
+	timeZone: 'Europe/Berlin',
+	year: 'numeric',
+	month: '2-digit',
+	day: '2-digit'
+});
+
+export function tagInBerlin(zeitpunkt: Date): Tag {
+	const teile = Object.fromEntries(
+		berlin.formatToParts(zeitpunkt).map(({ type, value }) => [type, value])
+	);
+	return `${teile.year}-${teile.month}-${teile.day}`;
+}
+
+// Reine Daten werden in UTC gerechnet, dort hat jeder Tag 24 Stunden.
+export function tageSpaeter(tag: Tag, anzahl: number): Tag {
+	const datum = new Date(`${tag}T00:00:00Z`);
+	datum.setUTCDate(datum.getUTCDate() + anzahl);
+	return datum.toISOString().slice(0, 10);
+}
