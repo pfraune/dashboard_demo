@@ -1,8 +1,18 @@
 import AxeBuilder from '@axe-core/playwright';
+import type { Page } from '@playwright/test';
 import { expect, test } from './anwendung';
-import { abschnitt, kaestchen, legeAn, oeffneFormular } from './bedienung';
+import { abschnitt, kaestchen, legeAn, legeHausarbeitAn, oeffneFormular } from './bedienung';
 
 const seiten = ['/', '/aufgaben', '/haushalt'];
+
+async function pruefeKontraste(page: Page) {
+	const { violations, incomplete } = await new AxeBuilder({ page })
+		.withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+		.analyze();
+	expect(violations).toEqual([]);
+	// Was axe nicht beurteilen kann, soll nicht still durchgehen.
+	expect(incomplete.filter(({ id }) => id === 'color-contrast')).toEqual([]);
+}
 
 for (const [design, hintergrund] of [
 	['light', 'rgb(255, 255, 255)'],
@@ -15,14 +25,7 @@ for (const [design, hintergrund] of [
 			page,
 			anwendung
 		}) => {
-			const pruefe = async () => {
-				const { violations, incomplete } = await new AxeBuilder({ page })
-					.withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
-					.analyze();
-				expect(violations).toEqual([]);
-				// Was axe nicht beurteilen kann, soll nicht still durchgehen.
-				expect(incomplete.filter(({ id }) => id === 'color-contrast')).toEqual([]);
-			};
+			const pruefe = () => pruefeKontraste(page);
 
 			await page.goto('/');
 			await expect(page.locator('body')).toHaveCSS('background-color', hintergrund);
@@ -74,6 +77,23 @@ for (const [design, hintergrund] of [
 				await page.goto(seite);
 				await pruefe();
 			}
+		});
+
+		test('erfüllt WCAG AA auch mit Hausarbeiten und ihrem Formular', async ({ page }) => {
+			await page.goto('/haushalt');
+			await legeHausarbeitAn(page, { titel: 'Müll rausstellen', start: '2026-12-31' });
+			await legeHausarbeitAn(page, { titel: 'Staubsaugen' });
+			await legeHausarbeitAn(page, { titel: 'Bad putzen', start: '2027-01-02' });
+			for (const seite of ['/haushalt', '/']) {
+				await page.goto(seite);
+				await expect(page.getByRole('listitem')).toHaveCount(3);
+				await pruefeKontraste(page);
+			}
+			const formular = await oeffneFormular(page, 'Bad putzen', 'Hausarbeit');
+			await formular.getByLabel('Rhythmus').fill('');
+			await formular.getByRole('button', { name: 'Speichern' }).click();
+			await expect(formular.getByRole('alert')).toBeVisible();
+			await pruefeKontraste(page);
 		});
 	});
 }

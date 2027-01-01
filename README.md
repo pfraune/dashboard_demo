@@ -27,7 +27,7 @@ npx playwright install webkit
 | ---------------------- | ------------------------------------------------------------- |
 | `npm test`             | alles                                                         |
 | `npm run check`        | Typen                                                         |
-| `npm run test:regeln`  | die Regeln für Datum und Aufgaben                             |
+| `npm run test:regeln`  | die Regeln für Datum, Aufgaben und Hausarbeiten               |
 | `npm run test:browser` | die gebaute Anwendung im Browser in Handygröße, mit Kontrasten |
 
 Jeder Browsertest startet eine eigene Anwendung mit leerer Datenbank. Die Uhr steht auf dem 1. Januar 2027, 12 Uhr, und lässt sich im Test mit `anwendung.stelleUhr('2027-01-02T08:00:00+01:00')` umstellen.

@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { enhance, type SubmitFunction } from '$app/forms';
-	import { TITEL_FEHLT } from '#lib/regeln/aufgaben.ts';
+	import { TITEL_FEHLT } from '#lib/regeln/eintrag.ts';
 	import { faelligkeiten, type Faelligkeit } from '#lib/regeln/faelligkeit.ts';
 	import { speicherung } from './speicherung.svelte.ts';
 
@@ -82,28 +82,8 @@
 	}
 
 	.auswahl {
-		position: relative;
 		flex: none;
 		width: 136px;
-	}
-
-	select {
-		width: 100%;
-		padding-right: 28px;
-		appearance: none;
-	}
-
-	.auswahl::after {
-		content: '';
-		position: absolute;
-		top: 19px;
-		right: 14px;
-		width: 8px;
-		height: 8px;
-		border: solid var(--soft);
-		border-width: 0 2px 2px 0;
-		transform: rotate(45deg);
-		pointer-events: none;
 	}
 
 	input {

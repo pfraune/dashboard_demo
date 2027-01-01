@@ -2,8 +2,9 @@ import { fail, type RequestEvent } from '@sveltejs/kit';
 import { aendere, loesche } from './aufgabe-aendern.ts';
 import { legeAufgabeAn } from './aufgabe-anlegen.ts';
 import { hakeAufgabeAb, oeffneAufgabe } from './aufgaben.ts';
+import { textfelder } from './formulardaten.ts';
 
-const kennung = async (request: Request) => Number((await request.formData()).get('id'));
+const kennung = async (request: Request) => Number((await textfelder(request))('id'));
 
 async function hakeAb({ request }: RequestEvent) {
 	hakeAufgabeAb(await kennung(request));

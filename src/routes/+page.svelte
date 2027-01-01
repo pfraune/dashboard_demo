@@ -1,5 +1,5 @@
 <script lang="ts">
-	import Aufgabenliste from '#lib/oberflaeche/Aufgabenliste.svelte';
+	import Eintragsliste from '#lib/oberflaeche/Eintragsliste.svelte';
 	import { tagUndMonat } from '#lib/oberflaeche/datumstext.ts';
 	import type { PageProps } from './$types';
 
@@ -10,11 +10,11 @@
 <svelte:head><title>Heute</title></svelte:head>
 
 <h1>Heute, {tagUndMonat(heute)}</h1>
-<Aufgabenliste
+<Eintragsliste
 	titel="Zu erledigen"
-	aufgaben={data.zuErledigen}
+	eintraege={data.zuErledigen}
 	{heute}
 	leer="Nichts zu erledigen."
 />
-<Aufgabenliste titel="Erledigt" aufgaben={data.erledigt} {heute} />
-<Aufgabenliste titel="Morgen" aufgaben={data.morgen} {heute} leer="Nichts für morgen." />
+<Eintragsliste titel="Erledigt" eintraege={data.erledigt} {heute} />
+<Eintragsliste titel="Morgen" eintraege={data.morgen} {heute} leer="Nichts für morgen." />

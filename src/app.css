@@ -9,6 +9,8 @@
 	--main: #2f3bd6;
 	--link: light-dark(#2f3bd6, #aab1ff);
 	--bad: light-dark(#c4161c, #ff8f8a);
+	--haushalt: light-dark(#ffe28a, #5c4700);
+	--haushalt-ink: light-dark(#4a3600, #ffe9a8);
 }
 
 *,
@@ -75,4 +77,28 @@ main {
 .leer {
 	color: var(--soft);
 	padding: 10px 0;
+}
+
+/* Hülle um ein Auswahlfeld, zeichnet dessen Pfeil in allen Browsern gleich */
+.auswahl {
+	position: relative;
+}
+
+.auswahl select {
+	width: 100%;
+	padding-right: 28px;
+	appearance: none;
+}
+
+.auswahl::after {
+	content: '';
+	position: absolute;
+	top: 19px;
+	right: 14px;
+	width: 8px;
+	height: 8px;
+	border: solid var(--soft);
+	border-width: 0 2px 2px 0;
+	transform: rotate(45deg);
+	pointer-events: none;
 }
