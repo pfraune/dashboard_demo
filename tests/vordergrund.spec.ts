@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './anwendung';
-import { abschnitt, kaestchen, legeAn, reiter } from './bedienung';
+import { abschnitt, kaestchen, legeAn, oeffneFormular, reiter } from './bedienung';
 
 /** Stellt nach, dass das Dashboard in den Hintergrund geht oder wieder nach vorn kommt. */
 const stelleSichtbarkeit = (page: Page, zustand: 'hidden' | 'visible') =>
@@ -28,6 +28,26 @@ test('Kommt das Dashboard nach vorn, zeigt es den aktuellen Tag und behält bego
 	await expect(reiter(page, 'Aufgaben')).toHaveAccessibleName('Aufgaben 1 überfällig');
 	await expect(page.getByLabel('Neue Aufgabe')).toHaveValue('Geschenk für');
 	await expect(page.getByLabel('Fällig')).toHaveValue('ohne');
+});
+
+test('Kommt das Dashboard nach vorn, bleibt das offene Formular mit allen Eingaben stehen', async ({
+	page,
+	anwendung
+}) => {
+	await page.goto('/');
+	await legeAn(page, 'Paket zur Post bringen', 'Morgen');
+	const formular = await oeffneFormular(page, 'Paket zur Post bringen');
+	await formular.getByLabel('Notiz').fill('Rückschein');
+	await stelleSichtbarkeit(page, 'hidden');
+	await anwendung.stelleUhr('2027-01-03T07:00:00+01:00');
+	await stelleSichtbarkeit(page, 'visible');
+
+	// Die Überschrift liegt hinter dem Formular.
+	await expect(page.locator('h1')).toHaveText('Heute, 3. Januar');
+	await expect(formular.getByLabel('Fällig')).toHaveValue('2027-01-02');
+	await expect(formular.getByLabel('Notiz')).toHaveValue('Rückschein');
+	await formular.getByRole('button', { name: 'Morgen' }).click();
+	await expect(formular.getByLabel('Fällig')).toHaveValue('2027-01-04');
 });
 
 test('Ohne Verbindung bleiben Seite und Eingaben stehen, danach erscheint der aktuelle Tag von selbst', async ({

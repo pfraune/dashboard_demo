@@ -3,15 +3,22 @@
 	import '../app.css';
 	import { goto, preloadData } from '$app/navigation';
 	import { page } from '$app/state';
+	import Aufgabenformular, {
+		setzeFormularOeffner
+	} from '#lib/oberflaeche/Aufgabenformular.svelte';
 	import Eingabezeile from '#lib/oberflaeche/Eingabezeile.svelte';
 	import Meldungen from '#lib/oberflaeche/Meldungen.svelte';
 	import { setzeSpeicherung, Speicherung } from '#lib/oberflaeche/speicherung.svelte.ts';
+	import type { Aufgabe } from '#lib/regeln/aufgaben.ts';
 	import { tagInBerlin } from '#lib/regeln/datum.ts';
 	import type { LayoutProps } from './$types';
 
 	let { children, data }: LayoutProps = $props();
 
 	const stand = setzeSpeicherung(new Speicherung(page.form?.meldung));
+
+	let geoeffnet = $state.raw<Aufgabe>();
+	setzeFormularOeffner((aufgabe) => (geoeffnet = aufgabe));
 
 	const nachVorn = () => {
 		if (document.visibilityState === 'visible') stand.aktualisiere();
@@ -91,6 +98,13 @@
 		{/each}
 	</nav>
 </div>
+{#if geoeffnet}
+	<Aufgabenformular
+		aufgabe={geoeffnet}
+		heute={data.heute}
+		geschlossen={() => (geoeffnet = undefined)}
+	/>
+{/if}
 
 <style>
 	.rahmen {

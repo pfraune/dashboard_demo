@@ -1,9 +1,12 @@
 import { tageSpaeter, type Tag } from './datum';
 
+export const TITEL_FEHLT = 'Bitte einen Titel eingeben';
+
 export interface Aufgabe {
 	id: number;
 	titel: string;
 	faelligAm: Tag | null;
+	notiz: string | null;
 	/** Tag des Abhakens, leer bei offenen Aufgaben */
 	erledigtAm: Tag | null;
 }

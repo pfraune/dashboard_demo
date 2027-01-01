@@ -21,8 +21,8 @@ interface Fehler {
 	seit: number;
 }
 
-/** Was gespeichert wird: eine neue Aufgabe oder das Kästchen der Aufgabe mit dieser Kennung */
-type Gegenstand = 'neueAufgabe' | number;
+/** Was gespeichert wird: eine neue Aufgabe, das offene Formular oder das Kästchen der Aufgabe mit dieser Kennung */
+type Gegenstand = 'neueAufgabe' | 'formular' | number;
 
 interface Haken {
 	erledigt: boolean;
@@ -64,7 +64,21 @@ export class Speicherung {
 
 	/** Jeder Text nur einmal, auch wenn mehreres gescheitert ist. */
 	get fehler(): string[] {
-		return [...new Set([...this.#fehler.values()].map(({ text }) => text))];
+		const sichtbar = [...this.#fehler].filter(([gegenstand]) => gegenstand !== 'formular');
+		return [...new Set(sichtbar.map(([, { text }]) => text))];
+	}
+
+	/** Steht im Formular selbst, weil es die übrigen Meldungen verdeckt. */
+	get formularfehler(): string | undefined {
+		return this.#fehler.get('formular')?.text;
+	}
+
+	zeigeFormularfehler(text: string) {
+		this.#zeigeFehler('formular', text);
+	}
+
+	vergissFormularfehler() {
+		this.#fehler.delete('formular');
 	}
 
 	zeigeHinweis(hinweis: Hinweis) {
@@ -86,11 +100,18 @@ export class Speicherung {
 		}
 	}
 
-	/** Gemeinsamer Ablauf nach dem Abschicken eines Formulars, Rückgabewert für `enhance`. */
+	/**
+	 * Gemeinsamer Ablauf nach dem Abschicken eines Formulars, Rückgabewert für `enhance`.
+	 * `fehlertext` erscheint, wenn die Anwendung keinen eigenen Grund nennt.
+	 */
 	sende(
 		{ controller }: Formular,
 		gegenstand: Gegenstand,
-		{ gespeichert, gescheitert }: { gespeichert: () => void; gescheitert: () => void }
+		{
+			gespeichert,
+			gescheitert,
+			fehlertext = NICHT_GESPEICHERT
+		}: { gespeichert: () => void; gescheitert: () => void; fehlertext?: string }
 	): Awaited<ReturnType<SubmitFunction>> {
 		this.#raeumeFehlerAuf(gegenstand);
 		this.hinweis = undefined;
@@ -98,7 +119,7 @@ export class Speicherung {
 		const abbruch = setTimeout(() => {
 			controller.abort();
 			gescheitert();
-			this.#zeigeFehler(gegenstand, NICHT_GESPEICHERT);
+			this.#zeigeFehler(gegenstand, fehlertext);
 		}, HOECHSTENS_WARTEN);
 
 		return async ({ result }) => {
@@ -110,7 +131,7 @@ export class Speicherung {
 			} else {
 				gescheitert();
 				const grund = result.type === 'failure' ? result.data?.meldung : undefined;
-				this.#zeigeFehler(gegenstand, grund ?? NICHT_GESPEICHERT);
+				this.#zeigeFehler(gegenstand, grund ?? fehlertext);
 				// Eine Ablehnung heißt meist, dass die Seite veraltet ist.
 				if (result.type !== 'failure') return;
 			}

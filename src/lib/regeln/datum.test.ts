@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { tagInBerlin, tageSpaeter, tageZwischen } from './datum';
+import { istTag, tagInBerlin, tageSpaeter, tageZwischen } from './datum';
 
 describe('Der heutige Tag richtet sich nach deutscher Zeit', () => {
 	test.each([
@@ -35,5 +35,20 @@ describe('Der Abstand zwischen zwei Tagen', () => {
 		['über die Umstellung auf Winterzeit', '2027-10-30', '2027-11-01', 2]
 	])('%s', (_, von, bis, tage) => {
 		expect(tageZwischen(von, bis)).toBe(tage);
+	});
+});
+
+describe('Ein eingegebenes Datum', () => {
+	test.each([
+		['ein gewöhnlicher Tag', '2027-01-08', true],
+		['der 29. Februar im Schaltjahr', '2028-02-29', true],
+		['der 29. Februar in anderen Jahren', '2027-02-29', false],
+		['der 31. April', '2027-04-31', false],
+		['ein 13. Monat', '2027-13-01', false],
+		['deutsche Schreibweise', '08.01.2027', false],
+		['ein Datum mit Uhrzeit', '2027-01-08T10:00:00Z', false],
+		['leerer Text', '', false]
+	])('%s', (_, text, gueltig) => {
+		expect(istTag(text)).toBe(gueltig);
 	});
 });

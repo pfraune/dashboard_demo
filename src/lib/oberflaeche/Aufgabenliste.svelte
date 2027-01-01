@@ -2,6 +2,7 @@
 	import { enhance } from '$app/forms';
 	import { istUeberfaellig, type Aufgabe } from '#lib/regeln/aufgaben.ts';
 	import type { Tag } from '#lib/regeln/datum.ts';
+	import { formularOeffner } from './Aufgabenformular.svelte';
 	import { datumAus, ueberfaelligSeit } from './datumstext.ts';
 	import { speicherung } from './speicherung.svelte.ts';
 
@@ -18,6 +19,7 @@
 	let { titel, aufgaben, heute, datumZeigen = false, leer }: Props = $props();
 	const kennung = $props.id();
 	const stand = speicherung();
+	const oeffneFormular = formularOeffner();
 </script>
 
 {#if aufgaben.length || leer}
@@ -35,11 +37,16 @@
 							{@attach enhance((formular) => stand.hake(formular, aufgabe.id, !erledigt))}
 						>
 							<input type="hidden" name="id" value={aufgabe.id} />
-							<button role="checkbox" aria-checked={erledigt} aria-label={aufgabe.titel}>
+							<button
+								class="kaestchen"
+								role="checkbox"
+								aria-checked={erledigt}
+								aria-label={aufgabe.titel}
+							>
 								<i></i>
 							</button>
 						</form>
-						<div class="text">
+						<button class="text" aria-haspopup="dialog" onclick={() => oeffneFormular(aufgabe)}>
 							<strong>{aufgabe.titel}</strong>
 							{#if ueberfaellig && aufgabe.faelligAm}
 								<small>
@@ -49,7 +56,10 @@
 							{:else if datumZeigen && aufgabe.faelligAm}
 								<small>{datumAus(aufgabe.faelligAm, heute)}</small>
 							{/if}
-						</div>
+							{#if aufgabe.notiz && !erledigt}
+								<small class="notiz">{aufgabe.notiz}</small>
+							{/if}
+						</button>
 					</li>
 				{/each}
 			</ul>
@@ -77,14 +87,17 @@
 	}
 
 	button {
+		border: 0;
+		background: none;
+	}
+
+	.kaestchen {
 		display: grid;
 		place-items: center;
 		width: 44px;
 		height: 44px;
 		margin-inline-start: -9px;
 		padding: 0;
-		border: 0;
-		background: none;
 	}
 
 	/* Aufgaben haben runde Kästchen. */
@@ -115,6 +128,7 @@
 		flex: 1;
 		padding: 10px 0;
 		overflow-wrap: anywhere;
+		text-align: start;
 	}
 
 	strong {
@@ -138,7 +152,7 @@
 		border-color: var(--bad);
 	}
 
-	.ueberfaellig small {
+	.ueberfaellig small:not(.notiz) {
 		color: var(--bad);
 		font-weight: 600;
 	}

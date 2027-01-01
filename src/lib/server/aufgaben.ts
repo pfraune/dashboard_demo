@@ -14,7 +14,7 @@ export function aktuelleAufgaben(): Aufgabe[] {
 	const vortag = tageSpaeter(heute(), -1);
 	return datenbank()
 		.prepare<[Tag], Zeile>(
-			`SELECT id, titel, faellig_am AS faelligAm, erledigt_am AS erledigtUm FROM aufgabe
+			`SELECT id, titel, faellig_am AS faelligAm, notiz, erledigt_am AS erledigtUm FROM aufgabe
 			WHERE erledigt_am IS NULL OR erledigt_am >= ? ORDER BY id`
 		)
 		.all(vortag)
@@ -23,6 +23,24 @@ export function aktuelleAufgaben(): Aufgabe[] {
 
 export function speichereAufgabe(titel: string, faelligAm: Tag | null) {
 	datenbank().prepare('INSERT INTO aufgabe (titel, faellig_am) VALUES (?, ?)').run(titel, faelligAm);
+}
+
+/** Liefert `false`, wenn es die Aufgabe nicht mehr gibt. */
+export function aendereAufgabe({
+	id,
+	titel,
+	faelligAm,
+	notiz
+}: Omit<Aufgabe, 'erledigtAm'>): boolean {
+	const { changes } = datenbank()
+		.prepare('UPDATE aufgabe SET titel = ?, faellig_am = ?, notiz = ? WHERE id = ?')
+		.run(titel, faelligAm, notiz, id);
+	return changes > 0;
+}
+
+/** Endgültig. Ein zweites Löschen, etwa nach einer verlorenen Antwort, ist kein Fehler. */
+export function loescheAufgabe(id: number) {
+	datenbank().prepare('DELETE FROM aufgabe WHERE id = ?').run(id);
 }
 
 /** Ein zweites Abhaken, etwa nach einer verlorenen Antwort, lässt den ersten Zeitpunkt stehen. */
