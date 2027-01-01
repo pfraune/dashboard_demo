@@ -26,7 +26,7 @@ export async function aendere({ request }: RequestEvent) {
 }
 
 export async function loesche({ request }: RequestEvent) {
-	const id = Number((await request.formData()).get('id'));
+	const id = Number((await textfelder(request))('id'));
 	if (istEndgueltigErledigt(id)) return endgueltigErledigt();
 	loescheAufgabe(id);
 }

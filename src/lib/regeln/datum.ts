@@ -38,8 +38,7 @@ export function tageZwischen(von: Tag, bis: Tag): number {
 export function monateSpaeter(tag: Tag, anzahl: number): Tag {
 	const datum = new Date(`${tag}T00:00:00Z`);
 	const tagImMonat = datum.getUTCDate();
-	// Erst auf den Monatsersten, sonst wird aus dem 31. Februar der 3. März.
-	datum.setUTCDate(1);
+	// Tag 0 des Folgemonats ist der letzte Tag des Zielmonats.
 	datum.setUTCMonth(datum.getUTCMonth() + anzahl + 1, 0);
 	datum.setUTCDate(Math.min(tagImMonat, datum.getUTCDate()));
 	return datum.toISOString().slice(0, 10);

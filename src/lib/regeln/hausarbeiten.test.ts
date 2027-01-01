@@ -38,7 +38,7 @@ describe('Der nächste Fälligkeitstag', () => {
 	test.each([
 		['noch nie erledigt: das Startdatum', samstags, null, '2027-01-02'],
 		['am Dienstag danach erledigt: der folgende Samstag', samstags, '2027-01-05', '2027-01-09'],
-		['am Montag nach zwei verpassten erledigt: nur der nächste', samstags, '2027-01-11', '2027-01-16'],
+		['am Montag nach zwei überfälligen Tagen erledigt: erst der nächste', samstags, '2027-01-11', '2027-01-16'],
 		['am Fälligkeitstag selbst erledigt', samstags, '2027-01-09', '2027-01-16'],
 		['erledigt vor dem Startdatum', samstags, '2026-12-20', '2027-01-02'],
 		['Monatsende: nach dem 31. Januar', amLetzten, '2027-01-31', '2027-02-28'],

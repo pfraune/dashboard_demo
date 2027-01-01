@@ -21,6 +21,7 @@ export interface Rhythmus {
 }
 
 const HOECHSTE_ANZAHL = 999;
+const TAGE_JE_EINHEIT = { tage: 1, wochen: 7 };
 
 export interface Hausarbeit {
 	art: 'hausarbeit';
@@ -55,7 +56,7 @@ export function fehlerIn({
  */
 export function faelligkeitstag({ start, anzahl, einheit }: Rhythmus, k: number): Tag {
 	if (einheit === 'monate') return monateSpaeter(start, k * anzahl);
-	return tageSpaeter(start, k * anzahl * (einheit === 'wochen' ? 7 : 1));
+	return tageSpaeter(start, k * anzahl * TAGE_JE_EINHEIT[einheit]);
 }
 
 /** Der erste feste Tag, der noch nicht erledigt ist. */
@@ -65,7 +66,7 @@ export function naechsterFaelligkeitstag(rhythmus: Rhythmus, erledigtBis: Tag | 
 	const vergangen =
 		einheit === 'monate'
 			? monateZwischen(start, erledigtBis)
-			: tageZwischen(start, erledigtBis) / (einheit === 'wochen' ? 7 : 1);
+			: tageZwischen(start, erledigtBis) / TAGE_JE_EINHEIT[einheit];
 	// Dieser Tag liegt höchstens im selben Monat noch nach `erledigtBis`, alle davor sind erledigt.
 	const k = Math.floor(vergangen / anzahl);
 	const tag = faelligkeitstag(rhythmus, k);

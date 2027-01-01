@@ -9,8 +9,8 @@ export const faelligkeiten = {
 
 export type Faelligkeit = keyof typeof faelligkeiten;
 
-export const istFaelligkeit = (wahl: unknown): wahl is Faelligkeit =>
-	typeof wahl === 'string' && Object.hasOwn(faelligkeiten, wahl);
+export const istFaelligkeit = (wahl: string): wahl is Faelligkeit =>
+	Object.hasOwn(faelligkeiten, wahl);
 
 export function faelligAm(wahl: Faelligkeit, heute: Tag): Tag | null {
 	if (wahl === 'ohne') return null;

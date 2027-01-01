@@ -78,11 +78,13 @@
 				bind:value={anzahl}
 				bind:this={felder.anzahl}
 			/>
-			<select name="einheit" aria-label="Einheit" disabled={sendet} bind:value={einheit}>
-				{#each Object.entries(einheiten) as [wahl, name] (wahl)}
-					<option value={wahl}>{name}</option>
-				{/each}
-			</select>
+			<div class="auswahl">
+				<select name="einheit" aria-label="Einheit" disabled={sendet} bind:value={einheit}>
+					{#each Object.entries(einheiten) as [wahl, name] (wahl)}
+						<option value={wahl}>{name}</option>
+					{/each}
+				</select>
+			</div>
 		</div>
 
 		<label for="{kennung}-start">Startdatum</label>
