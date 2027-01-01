@@ -57,9 +57,11 @@ jobs:
       VERSION: ${{ github.run_number }}-${{ github.run_attempt }}
     steps:
       - uses: actions/checkout@v7
-      - run: docker build -t "$IMAGE:$VERSION" .
+      # Das Label nennt dem Befehl zum Aktualisieren die Version hinter `aktuell`.
+      - run: docker build --label "org.opencontainers.image.version=$VERSION" -t "$IMAGE:$VERSION" .
       - run: bash tests/image.sh "$IMAGE:$VERSION"
       - run: bash tests/compose.sh "$IMAGE:$VERSION"
+      - run: sudo bash tests/betrieb.sh "$IMAGE:$VERSION"
 
       # Legt ein Workflow ein Paket neu an, übernimmt es die Sichtbarkeit des Repos und wäre öffentlich.
       # Deshalb wird es einmal von Hand angelegt (docs/einrichtung.md) und hier vor jedem Hochladen geprüft.
@@ -89,4 +91,9 @@ jobs:
         run: |
           echo "$TOKEN" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
           docker push "$IMAGE:$VERSION"
+          # Ein älterer Lauf, der später fertig wird, darf `aktuell` nicht zurücksetzen.
+          if [ "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA" ]; then
+            docker tag "$IMAGE:$VERSION" "$IMAGE:aktuell"
+            docker push "$IMAGE:aktuell"
+          fi
           echo "Veröffentlicht: \`$IMAGE:$VERSION\`" >> "$GITHUB_STEP_SUMMARY"

@@ -63,9 +63,10 @@ sudo chmod 700 /opt/dashboard/{einstellungen,daten,zugangsdaten}
 
 | Ordner          | Inhalt                                                     |
 | --------------- | ---------------------------------------------------------- |
-| `einstellungen` | `compose.yaml` und `.env`                                  |
+| `einstellungen` | `compose.yaml`, `dashboard.sh` und `.env`                  |
 | `daten`         | Datenbank. Sie gehört dem Benutzer 1000 aus dem Container. |
 | `zugangsdaten`  | Anmeldung des Servers bei Tailscale                        |
+| `sicherungen`   | Sicherungen vor Updates, entsteht beim ersten Update       |
 
 ## 5. Einstellungen eintragen
 
@@ -74,6 +75,7 @@ sudo -i
 cd /opt/dashboard/einstellungen
 quelle=https://raw.githubusercontent.com/pfraune/dashboard_demo/main/betrieb
 curl -fsSo compose.yaml $quelle/compose.yaml
+curl -fsSo dashboard.sh $quelle/dashboard.sh
 curl -fsSo .env $quelle/env.beispiel
 vi .env
 ```
@@ -111,6 +113,37 @@ Im Protokoll erscheint ein Link `https://login.tailscale.com/a/…`. Ihn öffnen
    ```sh
    docker inspect $(docker ps -q) --format '{{.Name}}  {{.HostConfig.RestartPolicy.Name}}'
    ```
+
+## Aktualisieren
+
+Als root:
+
+```sh
+bash /opt/dashboard/einstellungen/dashboard.sh aktualisieren
+```
+
+Der Befehl sichert zuerst die Datenbank, holt dann die neueste Version von Dashboard und Tailscale und startet neu. Schlägt die Sicherung oder das Herunterladen fehl, bricht er ab und die alte Version läuft weiter. Die installierte Version trägt er in `.env` ein.
+
+Die letzten drei Sicherungen vor Updates bleiben unverschlüsselt in `/opt/dashboard/sicherungen`. Der Dateiname nennt den Zeitpunkt in UTC und die Version, zu der die Sicherung gehört.
+
+Fehlt `dashboard.sh` auf dem Server, weil er vorher eingerichtet wurde, einmalig als root holen:
+
+```sh
+cd /opt/dashboard/einstellungen
+curl -fsSo dashboard.sh https://raw.githubusercontent.com/pfraune/dashboard_demo/main/betrieb/dashboard.sh
+```
+
+## Zur vorherigen Version zurückkehren
+
+Macht ein Update Probleme, als root:
+
+```sh
+bash /opt/dashboard/einstellungen/dashboard.sh zurueckkehren
+```
+
+Der Befehl stellt die Version vor dem letzten Update samt der Sicherung von damals her. **Alles, was seitdem eingetragen oder geändert wurde, geht endgültig verloren.** Deshalb nennt er vorher Version und Zeitpunkt und macht erst nach der Eingabe `ja` weiter.
+
+Die Sicherung ist danach verbraucht. Ein weiteres Zurückkehren führt zur Version davor, solange es noch eine Sicherung gibt. Tailscale bleibt auf dem neuen Stand. Das nächste Aktualisieren installiert wieder die neueste Version, also erst ausführen, wenn der Fehler behoben ist.
 
 ## Wenn etwas nicht klappt
 
