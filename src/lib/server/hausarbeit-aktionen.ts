@@ -1,6 +1,6 @@
 import { fail, type RequestEvent } from '@sveltejs/kit';
 import { fehlerIn, istEinheit, type Hausarbeitsangaben } from '#lib/regeln/hausarbeiten.ts';
-import { textfelder } from './formulardaten.ts';
+import { kennung, textfelder } from './formulardaten.ts';
 import {
 	loescheHausarbeit,
 	speichereAbhaken,
@@ -9,7 +9,6 @@ import {
 	speichereOeffnen
 } from './hausarbeiten.ts';
 
-const kennung = async (request: Request) => Number((await textfelder(request))('id'));
 const gibtEsNicht = () => fail(404, { meldung: 'Diese Hausarbeit gibt es nicht mehr' });
 
 /** Liest und prüft die Angaben. Eine Meldung statt der Angaben heißt, dass etwas nicht stimmt. */
@@ -48,7 +47,9 @@ async function hakeAb({ request }: RequestEvent) {
 }
 
 async function oeffne({ request }: RequestEvent) {
-	if (!speichereOeffnen(await kennung(request))) {
+	const ergebnis = speichereOeffnen(await kennung(request));
+	if (ergebnis === 'fehlt') return gibtEsNicht();
+	if (ergebnis === 'endgueltig') {
 		return fail(409, { meldung: 'Lässt sich nur am selben Tag wieder öffnen' });
 	}
 }

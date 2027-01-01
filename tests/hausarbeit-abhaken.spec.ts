@@ -38,7 +38,7 @@ test('In „Heute“ abgehakt steht die Hausarbeit unter „Erledigt“ und am n
 	await expect(kaestchen(page, 'Bad putzen')).not.toBeChecked();
 });
 
-test('Mehrfach verpasst steht sie nur einmal da und ist mit einem Abhaken im Haushalt erledigt', async ({
+test('Mehrfach überfällig steht sie nur einmal da und ist mit einem Abhaken im Haushalt erledigt', async ({
 	page,
 	anwendung
 }) => {
@@ -203,6 +203,49 @@ test('Scheitert das Speichern, springt nur ihr Kästchen zurück und ein Hinweis
 	await expect(abschnitt(page, 'Erledigt').getByRole('listitem')).toHaveText([/Bad putzen/]);
 	await expect(page.getByRole('status')).not.toContainText('Nicht gespeichert');
 	await expect(kaestchen(page, 'Zahnarzt anrufen')).not.toBeChecked();
+});
+
+test('Ging beim Wiederöffnen nur die Antwort verloren, gelingt der zweite Versuch', async ({ page }) => {
+	await page.goto('/haushalt');
+	await legeHausarbeitAn(page, { titel: 'Bad putzen', start: '2026-12-31' });
+	await kaestchen(page, 'Bad putzen').click();
+	await expect(page.getByRole('status')).toContainText('Erledigt');
+	await page.route(
+		'**/*oeffnen*',
+		async (route) => {
+			await route.fetch();
+			await route.abort();
+		},
+		{ times: 1 }
+	);
+	await page.getByRole('button', { name: 'Rückgängig' }).click();
+	await expect(page.getByRole('status')).toHaveText('Nicht gespeichert, erneut versuchen');
+
+	await kaestchen(page, 'Bad putzen').click();
+	await expect(page.getByRole('status')).toHaveText('Wieder offen');
+	await expect(abschnitt(page, 'Jetzt dran').getByRole('listitem')).toHaveText([
+		/überfällig seit gestern/
+	]);
+});
+
+test('Solange das Abhaken gespeichert wird, öffnet sich das Formular nicht', async ({ page }) => {
+	await page.goto('/haushalt');
+	await legeHausarbeitAn(page, { titel: 'Bad putzen' });
+	let abbrechen = () => {};
+	const freigabe = new Promise<void>((fertig) => (abbrechen = fertig));
+	await page.route('**/*abhaken*', async (route) => {
+		await freigabe;
+		await route.abort();
+	});
+	await kaestchen(page, 'Bad putzen').click();
+	await expect(kaestchen(page, 'Bad putzen')).toBeChecked();
+	await page.getByRole('listitem').getByRole('button', { name: 'Bad putzen' }).click();
+	await expect(page.getByRole('status')).toHaveText('Wird noch gespeichert');
+	await expect(page.getByRole('dialog')).toHaveCount(0);
+
+	abbrechen();
+	await expect(kaestchen(page, 'Bad putzen')).not.toBeChecked();
+	await oeffneFormular(page, 'Bad putzen', 'Hausarbeit');
 });
 
 test.describe('Ohne JavaScript', () => {

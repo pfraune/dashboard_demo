@@ -24,6 +24,12 @@
 	const oeffneFormular = formularOeffner();
 	const eintraege = $derived(stand.mitAenderungen(geladen, heute));
 
+	function oeffne(eintrag: Eintrag) {
+		// Der Haken ändert auch die Fälligkeit. Scheitert er noch, stünde im Formular ein falscher Stand.
+		if (eintrag.art === 'hausarbeit' && stand.kaestchenWirdGespeichert(eintrag)) return;
+		oeffneFormular(eintrag);
+	}
+
 	/** z. B. „überfällig seit gestern“ , „fällig Sa., 9. Jan. · jeden Samstag“ oder „wieder morgen“ */
 	function zeitangabe(eintrag: Eintrag, erledigt: boolean, ueberfaellig: boolean): string {
 		const teile: string[] = [];
@@ -73,7 +79,7 @@
 							<!-- Platz wie für ein Kästchen, damit alle Titel untereinander stehen -->
 							<span class="kaestchen"></span>
 						{/if}
-						<button class="text" aria-haspopup="dialog" onclick={() => oeffneFormular(eintrag)}>
+						<button class="text" aria-haspopup="dialog" onclick={() => oeffne(eintrag)}>
 							<strong>{eintrag.titel}</strong>
 							{#if zeit}
 								<small>

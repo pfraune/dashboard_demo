@@ -185,6 +185,13 @@ export class Speicherung {
 		});
 	}
 
+	/** Meldet, wenn noch offen ist, ob das zuletzt angetippte Kästchen so bleibt. */
+	kaestchenWirdGespeichert(eintrag: Kennung): boolean {
+		const offen = this.#haken.get(schluessel(eintrag))?.gespeichert === false;
+		if (offen) this.zeigeHinweis({ text: 'Wird noch gespeichert' });
+		return offen;
+	}
+
 	hake(
 		formular: Formular,
 		{ art, id }: Kennung,
@@ -192,11 +199,8 @@ export class Speicherung {
 	): ReturnType<SubmitFunction> {
 		const eintrag = { art, id };
 		const gegenstand = schluessel(eintrag);
+		if (this.kaestchenWirdGespeichert(eintrag)) return formular.cancel();
 		const vorher = this.#haken.get(gegenstand);
-		if (vorher?.gespeichert === false) {
-			this.zeigeHinweis({ text: 'Wird noch gespeichert' });
-			return formular.cancel();
-		}
 		const haken: Haken = { erledigt, gespeichert: false };
 		this.#haken.set(gegenstand, haken);
 

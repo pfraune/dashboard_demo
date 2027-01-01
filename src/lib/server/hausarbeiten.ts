@@ -92,11 +92,17 @@ export function speichereAbhaken(id: number): Hausarbeit | 'fehlt' | 'nichtFaell
 	return erledigt;
 }
 
-/** Liefert `false`, wenn die Hausarbeit nicht heute abgehakt wurde. */
-export function speichereOeffnen(id: number): boolean {
+/**
+ * Liefert den neuen Stand oder den Grund, warum es nicht geht. Steht die Hausarbeit schon an, etwa nach einer
+ * verlorenen Antwort, bleibt sie so.
+ */
+export function speichereOeffnen(id: number): Hausarbeit | 'fehlt' | 'endgueltig' {
+	const tag = heute();
 	const hausarbeit = finde(id);
-	const offen = hausarbeit && oeffneHausarbeit(hausarbeit, heute());
-	if (!offen) return false;
+	if (!hausarbeit) return 'fehlt';
+	if (hausarbeit.faelligAm <= tag) return hausarbeit;
+	const offen = oeffneHausarbeit(hausarbeit, tag);
+	if (!offen) return 'endgueltig';
 
 	datenbank().transaction(() => {
 		datenbank()
@@ -107,7 +113,7 @@ export function speichereOeffnen(id: number): boolean {
 			.run(id);
 		speichereErledigtBis(offen);
 	})();
-	return true;
+	return offen;
 }
 
 /** Endgültig, auch für die Erledigungen. Ein zweites Löschen, etwa nach einer verlorenen Antwort, ist kein Fehler. */
