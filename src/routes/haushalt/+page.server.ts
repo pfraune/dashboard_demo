@@ -6,8 +6,8 @@ import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = () => {
 	const tag = heute();
-	const { jetztDran, spaeter } = ordneHausarbeiten(alleHausarbeiten(), tag);
-	return { heute: tag, jetztDran, spaeter };
+	const { jetztDran, erledigt, spaeter } = ordneHausarbeiten(alleHausarbeiten(), tag);
+	return { heute: tag, jetztDran: [...jetztDran, ...erledigt], spaeter };
 };
 
 export const actions: Actions = hausarbeitenAktionen;

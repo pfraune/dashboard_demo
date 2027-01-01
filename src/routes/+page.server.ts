@@ -14,7 +14,7 @@ export const load: PageServerLoad = () => {
 	return {
 		heute: tag,
 		zuErledigen: nachFaelligkeit([...aufgaben.zuErledigen, ...hausarbeiten.jetztDran]),
-		erledigt: aufgaben.erledigt,
+		erledigt: [...aufgaben.erledigt, ...hausarbeiten.erledigt],
 		morgen: [...aufgaben.morgen, ...hausarbeiten.morgen]
 	};
 };

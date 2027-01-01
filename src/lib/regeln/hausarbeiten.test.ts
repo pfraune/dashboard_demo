@@ -3,7 +3,9 @@ import {
 	aendereHausarbeit,
 	faelligkeitstag,
 	fehlerIn,
+	hakeHausarbeitAb,
 	naechsterFaelligkeitstag,
+	oeffneHausarbeit,
 	ordneHausarbeiten,
 	startVorschlag,
 	type Einheit,
@@ -53,14 +55,73 @@ describe('Der nächste Fälligkeitstag', () => {
 	});
 });
 
-test('Hausarbeiten verteilen sich nach ihrem Fälligkeitstag', () => {
+describe('„Bad putzen“, jeden Samstag ab dem 2. Januar, abhaken und wieder öffnen', () => {
+	const bad = {
+		rhythmus: rhythmus(1, 'wochen', '2027-01-02'),
+		erledigtBis: null,
+		davorErledigtBis: null,
+		faelligAm: '2027-01-02'
+	};
+
+	test.each([
+		['am Fälligkeitstag', '2027-01-02', '2027-01-09'],
+		['am 5. für den 2.', '2027-01-05', '2027-01-09'],
+		['am 11. für den 2. und 9. zusammen', '2027-01-11', '2027-01-16']
+	])('Erledigt %s', (_, heute, wieder) => {
+		expect(hakeHausarbeitAb(bad, heute)?.faelligAm).toBe(wieder);
+	});
+
+	test('Vor dem Fälligkeitstag geht es nicht, auch nicht erneut nach dem Abhaken', () => {
+		expect(hakeHausarbeitAb(bad, '2027-01-01')).toBeUndefined();
+		const erledigt = hakeHausarbeitAb(bad, '2027-01-05')!;
+		expect(hakeHausarbeitAb(erledigt, '2027-01-05')).toBeUndefined();
+		expect(hakeHausarbeitAb(erledigt, '2027-01-07')).toBeUndefined();
+		expect(hakeHausarbeitAb(erledigt, '2027-01-09')?.faelligAm).toBe('2027-01-16');
+	});
+
+	test('Wieder geöffnet gilt der alte Stand, aber nur am Tag des Abhakens', () => {
+		const einmal = hakeHausarbeitAb(bad, '2027-01-05')!;
+		const zweimal = hakeHausarbeitAb(einmal, '2027-01-20')!;
+
+		expect(oeffneHausarbeit(einmal, '2027-01-05')).toMatchObject({
+			erledigtBis: null,
+			faelligAm: '2027-01-02'
+		});
+		expect(oeffneHausarbeit(zweimal, '2027-01-20')).toMatchObject({
+			erledigtBis: '2027-01-05',
+			faelligAm: '2027-01-09'
+		});
+		expect(oeffneHausarbeit(zweimal, '2027-01-21')).toBeUndefined();
+		expect(oeffneHausarbeit(bad, '2027-01-02')).toBeUndefined();
+	});
+
+	test('Nach geändertem Rhythmus gibt es nichts mehr zu öffnen', () => {
+		const erledigt = { titel: 'Bad putzen', notiz: null, ...hakeHausarbeitAb(bad, '2027-01-05')! };
+		const geaendert = aendereHausarbeit(erledigt, {
+			titel: 'Bad putzen',
+			notiz: null,
+			rhythmus: rhythmus(2, 'wochen', '2027-01-09')
+		});
+		expect(oeffneHausarbeit(geaendert, '2027-01-05')).toBeUndefined();
+	});
+});
+
+test('Hausarbeiten verteilen sich nach ihrem Fälligkeitstag, heute Erledigtes steht für sich', () => {
 	const ordnung = ordneHausarbeiten(
-		['2027-01-03', '2027-01-01', '2027-01-02', '2026-12-30'].map((faelligAm) => ({ faelligAm })),
+		[
+			{ faelligAm: '2027-01-03', erledigtBis: null },
+			{ faelligAm: '2027-01-01', erledigtBis: null },
+			{ faelligAm: '2027-01-02', erledigtBis: '2026-12-26' },
+			{ faelligAm: '2026-12-30', erledigtBis: null },
+			{ faelligAm: '2027-01-02', erledigtBis: '2027-01-01' }
+		],
 		'2027-01-01'
 	);
 	const tage = (liste: { faelligAm: string }[]) => liste.map(({ faelligAm }) => faelligAm);
 
 	expect(tage(ordnung.jetztDran)).toEqual(['2026-12-30', '2027-01-01']);
+	expect(tage(ordnung.ueberfaellig)).toEqual(['2026-12-30']);
+	expect(ordnung.erledigt).toEqual([{ faelligAm: '2027-01-02', erledigtBis: '2027-01-01' }]);
 	expect(tage(ordnung.morgen)).toEqual(['2027-01-02']);
 	expect(tage(ordnung.spaeter)).toEqual(['2027-01-02', '2027-01-03']);
 });

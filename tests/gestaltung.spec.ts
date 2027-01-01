@@ -65,11 +65,8 @@ for (const [design, hintergrund] of [
 			await expect(formular.getByRole('alert')).toBeVisible();
 			await pruefe();
 			await page.unroute('**/*aendern*');
-			const nachgeladen = page.waitForResponse('**/__data.json*');
 			await formular.getByRole('button', { name: 'Speichern' }).click();
 			await expect(page.getByRole('listitem').getByText('Kontrolltermin ausmachen')).toBeVisible();
-			// Sonst unterbricht der nächste Seitenaufruf das Nachladen, und SvelteKit ruft die alte Seite neu auf.
-			await (await nachgeladen).finished();
 
 			// Und mit Überfälligem samt Notiz
 			await anwendung.stelleUhr('2027-01-04T12:00:00+01:00');
@@ -84,9 +81,12 @@ for (const [design, hintergrund] of [
 			await legeHausarbeitAn(page, { titel: 'Müll rausstellen', start: '2026-12-31' });
 			await legeHausarbeitAn(page, { titel: 'Staubsaugen' });
 			await legeHausarbeitAn(page, { titel: 'Bad putzen', start: '2027-01-02' });
+			await kaestchen(page, 'Staubsaugen').click();
+			await expect(page.getByRole('button', { name: 'Rückgängig' })).toBeVisible();
 			for (const seite of ['/haushalt', '/']) {
 				await page.goto(seite);
 				await expect(page.getByRole('listitem')).toHaveCount(3);
+				await expect(kaestchen(page, 'Staubsaugen')).toBeChecked();
 				await pruefeKontraste(page);
 			}
 			const formular = await oeffneFormular(page, 'Bad putzen', 'Hausarbeit');
