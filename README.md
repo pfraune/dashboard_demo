@@ -17,7 +17,7 @@ Das Dashboard läuft dann unter <http://localhost:5173>. Die Daten liegen in `da
 
 ## Auf dem Server betreiben
 
-Die [Anleitung](docs/einrichtung.md) beschreibt die Einrichtung Schritt für Schritt. Die Compose-Datei dazu liegt in `betrieb`. GitHub Actions veröffentlicht nach erfolgreichen Tests auf `main` ein neues Image.
+Die [Anleitung](docs/einrichtung.md) beschreibt die Einrichtung Schritt für Schritt. Die Compose-Datei und der Befehl zum Aktualisieren und Zurückkehren liegen in `betrieb`. GitHub Actions veröffentlicht nach erfolgreichen Tests auf `main` ein neues Image.
 
 ## Testen
 
@@ -29,12 +29,12 @@ npx playwright install webkit
 
 | Befehl                 | Prüft                                                         |
 | ---------------------- | ------------------------------------------------------------- |
-| `npm test`             | alles außer Image und Compose-Datei                           |
+| `npm test`             | alles außer Image und Betrieb                                 |
 | `npm run check`        | Typen                                                         |
 | `npm run test:regeln`  | die Regeln für Datum, Aufgaben und Hausarbeiten               |
 | `npm run test:browser` | die gebaute Anwendung im Browser in Handygröße, mit Kontrasten |
 
-Das fertige Image und die Compose-Datei prüft `docker build -t dashboard:test . && bash tests/image.sh dashboard:test && bash tests/compose.sh dashboard:test`.
+Das fertige Image, die Compose-Datei sowie Aktualisieren und Zurückkehren prüft `docker build -t dashboard:test . && bash tests/image.sh dashboard:test && bash tests/compose.sh dashboard:test && bash tests/betrieb.sh dashboard:test`. Unter Linux braucht `tests/betrieb.sh` root-Rechte.
 
 Jeder Browsertest startet eine eigene Anwendung mit leerer Datenbank. Die Uhr steht auf dem 1. Januar 2027, 12 Uhr, und lässt sich im Test mit `anwendung.stelleUhr('2027-01-02T08:00:00+01:00')` umstellen.
 
