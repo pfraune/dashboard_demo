@@ -29,12 +29,12 @@ npx playwright install webkit
 
 | Befehl                 | Prüft                                                         |
 | ---------------------- | ------------------------------------------------------------- |
-| `npm test`             | alles außer dem Image                                         |
+| `npm test`             | alles außer Image und Compose-Datei                           |
 | `npm run check`        | Typen                                                         |
 | `npm run test:regeln`  | die Regeln für Datum, Aufgaben und Hausarbeiten               |
 | `npm run test:browser` | die gebaute Anwendung im Browser in Handygröße, mit Kontrasten |
 
-Das fertige Image prüft `docker build -t dashboard:test . && bash tests/image.sh dashboard:test`.
+Das fertige Image und die Compose-Datei prüft `docker build -t dashboard:test . && bash tests/image.sh dashboard:test && bash tests/compose.sh dashboard:test`.
 
 Jeder Browsertest startet eine eigene Anwendung mit leerer Datenbank. Die Uhr steht auf dem 1. Januar 2027, 12 Uhr, und lässt sich im Test mit `anwendung.stelleUhr('2027-01-02T08:00:00+01:00')` umstellen.
 

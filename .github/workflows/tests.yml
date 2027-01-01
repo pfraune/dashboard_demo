@@ -2,6 +2,7 @@ name: Tests
 
 on:
   push:
+    branches: [main]
   pull_request:
 
 permissions:
@@ -58,6 +59,7 @@ jobs:
       - uses: actions/checkout@v7
       - run: docker build -t "$IMAGE:$VERSION" .
       - run: bash tests/image.sh "$IMAGE:$VERSION"
+      - run: bash tests/compose.sh "$IMAGE:$VERSION"
 
       # Legt ein Workflow ein Paket neu an, übernimmt es die Sichtbarkeit des Repos und wäre öffentlich.
       # Deshalb wird es einmal von Hand angelegt (docs/einrichtung.md) und hier vor jedem Hochladen geprüft.
