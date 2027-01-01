@@ -41,3 +41,50 @@ jobs:
           name: playwright-report
           path: playwright-report
           retention-days: 7
+
+  image:
+    name: Image
+    needs: [regeln, browser]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/${{ github.repository_owner }}/dashboard
+      # Auch ein wiederholter Lauf bekommt eine eigene Version.
+      VERSION: ${{ github.run_number }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build -t "$IMAGE:$VERSION" .
+      - run: bash tests/image.sh "$IMAGE:$VERSION"
+
+      # Legt ein Workflow ein Paket neu an, übernimmt es die Sichtbarkeit des Repos und wäre öffentlich.
+      # Deshalb wird es einmal von Hand angelegt (docs/einrichtung.md) und hier vor jedem Hochladen geprüft.
+      - name: Prüfen, ob das Paket privat ist
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          paket=${IMAGE#ghcr.io/}
+          anmeldung="https://ghcr.io/token?service=ghcr.io&scope=repository:$paket:pull"
+          ohne=$(curl -s -o /dev/null -w '%{http_code}' "$anmeldung")
+          if [ "$ohne" != 401 ] && [ "$ohne" != 403 ]; then
+            echo "::error::$IMAGE ist ohne Anmeldung lesbar oder nicht prüfbar (Status $ohne). Es wird nichts veröffentlicht."
+            exit 1
+          fi
+          lesen=$(curl -s -u "${{ github.actor }}:$TOKEN" "$anmeldung" | jq -r '.token // empty')
+          mit=$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $lesen" "https://ghcr.io/v2/$paket/tags/list")
+          if [ "$mit" != 200 ]; then
+            echo "::error::$IMAGE fehlt oder dieses Repo darf nicht darauf zugreifen (Status $mit). Siehe docs/einrichtung.md, Schritt 1."
+            exit 1
+          fi
+
+      - name: Veröffentlichen
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          echo "$TOKEN" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker push "$IMAGE:$VERSION"
+          echo "Veröffentlicht: \`$IMAGE:$VERSION\`" >> "$GITHUB_STEP_SUMMARY"

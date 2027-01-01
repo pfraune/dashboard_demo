@@ -1,0 +1,9 @@
+# Nur was zum Bauen nötig ist, damit weder Daten noch Einstellungen ins Image geraten.
+*
+!package.json
+!package-lock.json
+!.npmrc
+!vite.config.ts
+!tsconfig.json
+!src
+!static

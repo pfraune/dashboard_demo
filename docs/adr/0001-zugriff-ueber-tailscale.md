@@ -11,3 +11,4 @@ Das Dashboard zeigt persönliche Termine und soll auch unterwegs erreichbar sein
 
 - Auf dem Handy muss die Tailscale-App laufen, sonst lädt das Dashboard nicht.
 - Das Dashboard hat keine eigene Anmeldung. Es lässt nur Tailscale-Konten zu, die auf seiner Liste stehen, und darf deshalb nicht an Tailscale vorbei erreichbar sein.
+- Im Container lauscht das Dashboard auf einem Unix-Socket statt auf einem Port. Tailscale reicht im Userspace-Modus jeden Port auf `127.0.0.1` ins Tailnet durch, dort ließe sich die Kontoangabe fälschen.
