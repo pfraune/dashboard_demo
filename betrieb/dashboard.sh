@@ -5,6 +5,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 daten=../daten
 sicherungen=../sicherungen
+hilfe='Den Grund nennt: docker compose logs dashboard. Zurück geht es mit: bash dashboard.sh zurueckkehren'
 
 fehler() {
 	echo "FEHLER: $*" >&2
@@ -17,7 +18,9 @@ dashboard_image() {
 	echo "${image%:*}"
 }
 # Neueste zuerst. Der Name nennt Zeitpunkt und Version.
-alle_sicherungen() { find "$sicherungen" -name '*_*.db' 2>/dev/null | sort -r; }
+alle_sicherungen() {
+	[ ! -d "$sicherungen" ] || find "$sicherungen" -name '*_*.db' | sort -r
+}
 installierte_version() { sed -n 's/^DASHBOARD_VERSION=//p' .env; }
 trage_version_ein() { sed -i "s/^DASHBOARD_VERSION=.*/DASHBOARD_VERSION=$1/" .env; }
 
@@ -72,10 +75,11 @@ aktualisiere() {
 	docker pull -q "$image:$neu" >/dev/null
 	docker compose pull -q tailscale
 
-	if [ "$neu" = "$alt" ]; then
+	# `aktuell` kann auch hinter einer von Hand eingetragenen Version liegen. Zurück geht es nur mit Sicherung.
+	if [ "$(printf '%s\n' "$alt" "$neu" | sort -V | tail -n 1)" = "$alt" ]; then
 		# Keine Sicherung behalten: Sonst führte das Zurückkehren zur selben Version.
 		rm "$daten/sicherung.db"
-		docker compose up -d
+		{ docker compose up -d && warte_auf_start; } || fehler "Version $alt ist die neueste, antwortet aber nicht. $hilfe"
 		echo "Version $alt ist schon die neueste. Tailscale ist auf dem neuen Stand."
 		return
 	fi
@@ -86,13 +90,14 @@ aktualisiere() {
 	trage_version_ein "$neu"
 	alle_sicherungen | tail -n +4 | xargs -r rm
 	{ docker compose up -d && warte_auf_start; } ||
-		fehler "Version $neu antwortet nicht. Den Grund nennt: docker compose logs dashboard. Zurück geht es mit: bash dashboard.sh zurueckkehren"
+		fehler "Version $neu antwortet nicht. $hilfe"
 	echo "Fertig: Version $neu läuft."
 }
 
 kehre_zurueck() {
 	local sicherung version image antwort
-	sicherung=$(alle_sicherungen | head -n 1)
+	# Nach einer Unterbrechung kann noch eine Sicherung zur installierten Version daliegen. Sie führt nicht zurück.
+	sicherung=$(alle_sicherungen | sed "/_$(installierte_version)\.db\$/d" | head -n 1)
 	[ -n "$sicherung" ] || fehler 'Es gibt keine Sicherung von vor einem Update.'
 	version=${sicherung##*_}
 	version=${version%.db}

@@ -113,6 +113,10 @@ done
 pruefe_version 1-1
 lege_an VorDemUpdate
 
+if ausgabe=$(bash dashboard.sh zurueckkehren <<< ja 2>&1); then fehler 'Ohne Update gibt es nichts zum Zurückkehren.'; fi
+grep -q 'keine Sicherung' <<< "$ausgabe" || fehler 'Ohne Update nennt das Zurückkehren keinen Grund.'
+echo 'ok: Ohne Update nennt das Zurückkehren den Grund'
+
 wait "$bau" || fehler 'Version 2 ließ sich nicht bauen.'
 veroeffentliche 2-1 "$COMPOSE_PROJECT_NAME-bau"
 veroeffentliche_tailscale neu
@@ -152,6 +156,10 @@ for version in 2-1 3-1 4-1 5-1; do
 	bash dashboard.sh aktualisieren >/dev/null || fehler "Das Aktualisieren auf $version ist gescheitert."
 done
 bash dashboard.sh aktualisieren || fehler 'Das Aktualisieren ohne neue Version ist gescheitert.'
+veroeffentliche 4-1 "$COMPOSE_PROJECT_NAME-bau"
+bash dashboard.sh aktualisieren || fehler 'Das Aktualisieren bei einer älteren Version ist gescheitert.'
+pruefe_version 5-1
+echo 'ok: Aktualisieren führt nie zu einer älteren Version'
 versionen=$(ls "$ordner/sicherungen" | sed 's/.*_//' | xargs)
 [ "$versionen" = '2-1.db 3-1.db 4-1.db' ] || fehler "Es bleiben die falschen Sicherungen: $versionen"
 echo 'ok: Die letzten drei Sicherungen bleiben, ohne neue Version kommt keine dazu'
@@ -160,6 +168,7 @@ echo 'ok: Die letzten drei Sicherungen bleiben, ohne neue Version kommt keine da
 printf 'FROM %s\nCMD ["false"]\n' "$COMPOSE_PROJECT_NAME-bau" | docker build -q -t "$COMPOSE_PROJECT_NAME-defekt" - >/dev/null
 veroeffentliche 6-1 "$COMPOSE_PROJECT_NAME-defekt"
 if bash dashboard.sh aktualisieren; then fehler 'Eine defekte Version gilt als gestartet.'; fi
+if bash dashboard.sh aktualisieren; then fehler 'Beim zweiten Mal gilt die defekte Version als gestartet.'; fi
 bash dashboard.sh zurueckkehren <<< ja || fehler 'Von der defekten Version führt kein Weg zurück.'
 pruefe_version 5-1
 zeigt NachDemZurueckkehren || fehler 'Nach der defekten Version fehlt ein Eintrag.'
