@@ -1,16 +1,5 @@
-import type { Page } from '@playwright/test';
+import { abschnitt, legeAn, reiter } from './bedienung';
 import { expect, test } from './anwendung';
-
-const abschnitt = (page: Page, name: string) => page.getByRole('region', { name, exact: true });
-const reiter = (page: Page, name: string) =>
-	page.getByRole('navigation').getByRole('link', { name });
-
-async function legeAn(page: Page, titel: string, faellig?: string) {
-	await page.getByLabel('Neue Aufgabe').fill(titel);
-	if (faellig) await page.getByLabel('Fällig').selectOption(faellig);
-	await page.getByRole('button', { name: 'Hinzufügen' }).click();
-	await expect(page.getByLabel('Neue Aufgabe')).toHaveValue('');
-}
 
 test('Eine neue Aufgabe ist auf Heute voreingestellt und nach Neuladen und Neustart noch da', async ({
 	page,
@@ -116,6 +105,73 @@ test('Scheitert das Speichern, bleibt der Text stehen und ein Hinweis erscheint'
 
 	await expect(page.getByRole('status')).toHaveText('Nicht gespeichert, erneut versuchen');
 	await expect(page.getByLabel('Neue Aufgabe')).toHaveValue('Reifendruck prüfen');
+});
+
+test('Antwortet die Anwendung nicht, erscheint ein Hinweis und ein neuer Versuch ist möglich', async ({
+	page
+}) => {
+	await page.clock.install();
+	await page.goto('/');
+	await page.route('**/*anlegen*', () => {});
+	await page.getByLabel('Neue Aufgabe').fill('Reifendruck prüfen');
+	const hinzufuegen = page.getByRole('button', { name: 'Hinzufügen' });
+	await hinzufuegen.click();
+	await hinzufuegen.click();
+	await expect(page.getByRole('status')).toHaveText('Wird noch gespeichert');
+
+	await page.clock.fastForward(20_000);
+	await expect(page.getByRole('status')).toHaveText('Nicht gespeichert, erneut versuchen');
+
+	await page.unroute('**/*anlegen*');
+	await hinzufuegen.click();
+	await expect(abschnitt(page, 'Zu erledigen').getByText('Reifendruck prüfen')).toBeVisible();
+});
+
+test('Wer während des Speicherns den Reiter wechselt, bleibt dort und sieht die neue Aufgabe', async ({
+	page
+}) => {
+	await page.goto('/');
+	let weiter = () => {};
+	const freigabe = new Promise<void>((fertig) => (weiter = fertig));
+	await page.route('**/*anlegen*', async (route) => {
+		await freigabe;
+		await route.continue();
+	});
+	await page.getByLabel('Neue Aufgabe').fill('Zahnarzt anrufen');
+	await page.getByRole('button', { name: 'Hinzufügen' }).click();
+	await reiter(page, 'Aufgaben').click();
+	await expect(page.getByRole('heading', { name: 'Aufgaben' })).toBeVisible();
+	weiter();
+
+	await expect(page.getByRole('status')).toHaveText('Aufgabe angelegt');
+	await expect(abschnitt(page, 'Mit Datum').getByText('Zahnarzt anrufen')).toBeVisible();
+	await expect(page).toHaveURL('/aufgaben');
+});
+
+test('Begonnener Text übersteht den Wechsel zu Haushalt', async ({ page }) => {
+	await page.goto('/');
+	await page.getByLabel('Neue Aufgabe').fill('Geschenk für');
+	await reiter(page, 'Haushalt').click();
+	await expect(page.getByLabel('Neue Aufgabe')).toBeHidden();
+	await reiter(page, 'Aufgaben').click();
+	await expect(page.getByLabel('Neue Aufgabe')).toHaveValue('Geschenk für');
+});
+
+test('Eingaben vor dem Laden des Skripts bleiben erhalten', async ({ page }) => {
+	let weiter = () => {};
+	const freigabe = new Promise<void>((fertig) => (weiter = fertig));
+	await page.route('**/*.js', async (route) => {
+		await freigabe;
+		await route.continue();
+	});
+	await page.goto('/', { waitUntil: 'commit' });
+	await page.getByLabel('Neue Aufgabe').fill('Fotos sichern');
+	await page.getByLabel('Fällig').selectOption('Ohne Datum');
+	weiter();
+	await page.waitForLoadState('networkidle');
+
+	await expect(page.getByLabel('Neue Aufgabe')).toHaveValue('Fotos sichern');
+	await expect(page.getByLabel('Fällig')).toHaveValue('ohne');
 });
 
 test('Der Reiter Haushalt zeigt einen leeren Zustand ohne Eingabezeile', async ({ page }) => {

@@ -2,22 +2,29 @@
 	import '@fontsource-variable/figtree';
 	import '../app.css';
 	import { page } from '$app/state';
+	import Eingabezeile from '#lib/oberflaeche/Eingabezeile.svelte';
 	import type { LayoutProps } from './$types';
 
 	let { children }: LayoutProps = $props();
 
 	const reiter = [
-		{ pfad: '/', name: 'Heute' },
-		{ pfad: '/aufgaben', name: 'Aufgaben' },
-		{ pfad: '/haushalt', name: 'Haushalt' }
+		{ pfad: '/', name: 'Heute', eingabezeile: true },
+		{ pfad: '/aufgaben', name: 'Aufgaben', eingabezeile: true },
+		{ pfad: '/haushalt', name: 'Haushalt', eingabezeile: false }
 	] as const;
+	const aktiv = $derived(reiter.find(({ pfad }) => pfad === page.url.pathname));
 </script>
 
 <div class="rahmen">
-	{@render children()}
+	<!-- Jeder Reiter beginnt oben. -->
+	{#key page.url.pathname}
+		<main>{@render children()}</main>
+	{/key}
+	<!-- Immer eingebunden, damit Text und Meldungen den Wechsel zu Haushalt überstehen. -->
+	<Eingabezeile sichtbar={aktiv?.eingabezeile ?? false} />
 	<nav aria-label="Bereiche">
 		{#each reiter as { pfad, name } (pfad)}
-			<a href={pfad} aria-current={page.url.pathname === pfad ? 'page' : undefined}>{name}</a>
+			<a href={pfad} aria-current={aktiv?.pfad === pfad ? 'page' : undefined}>{name}</a>
 		{/each}
 	</nav>
 </div>

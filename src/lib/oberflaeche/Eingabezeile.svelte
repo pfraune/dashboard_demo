@@ -1,13 +1,24 @@
 <script lang="ts">
-	import { enhance } from '$app/forms';
+	import { enhance, type SubmitFunction } from '$app/forms';
+	import { refreshAll } from '$app/navigation';
 	import { page } from '$app/state';
-	import type { SubmitFunction } from '$app/forms';
+	import { faelligkeiten, type Faelligkeit } from '#lib/regeln/faelligkeit.ts';
+
+	interface Props {
+		sichtbar: boolean;
+	}
+
+	let { sichtbar }: Props = $props();
+
+	const NICHT_GESPEICHERT = 'Nicht gespeichert, erneut versuchen';
+	const HOECHSTENS_WARTEN = 15_000;
 
 	let titel = $state('');
-	let faellig = $state('heute');
+	// Anfangs leer: Svelte übernimmt dann, was im Formular schon gewählt ist, sonst den ersten Eintrag „Heute“.
+	let faellig = $state<Faelligkeit>();
 	let meldung = $state<string>(page.form?.meldung ?? '');
 	let sendet = false;
-	let eingabe: HTMLInputElement;
+	let eingabe = $state<HTMLInputElement>();
 	let ausblenden: ReturnType<typeof setTimeout> | undefined;
 
 	function melde(text: string) {
@@ -15,10 +26,13 @@
 		meldung = text;
 	}
 
-	const sende: SubmitFunction = ({ cancel }) => {
-		if (sendet) return cancel();
+	const sende: SubmitFunction = ({ cancel, controller }) => {
+		if (sendet) {
+			melde('Wird noch gespeichert');
+			return cancel();
+		}
 		melde('');
-		eingabe.focus();
+		eingabe?.focus();
 		if (!titel.trim()) {
 			melde('Bitte einen Titel eingeben');
 			return cancel();
@@ -26,44 +40,62 @@
 
 		sendet = true;
 		const gesendet = titel;
-		return async ({ result, update }) => {
+		// Nach einem Abbruch ruft SvelteKit die Funktion unten nicht mehr auf.
+		const abbruch = setTimeout(() => {
+			controller.abort();
 			sendet = false;
+			melde(NICHT_GESPEICHERT);
+		}, HOECHSTENS_WARTEN);
+
+		return async ({ result }) => {
+			clearTimeout(abbruch);
+			sendet = false;
+			// Bewusst ohne `update`: Es ersetzt bei Fehlern die Seite samt Text und springt nach einem
+			// Reiterwechsel zurück.
 			if (result.type !== 'success') {
-				// Ohne `update`, denn das würde bei einem Fehler die Seite samt Text ersetzen.
 				const grund = result.type === 'failure' ? result.data?.meldung : undefined;
-				melde(grund ?? 'Nicht gespeichert, erneut versuchen');
+				melde(grund ?? NICHT_GESPEICHERT);
 				return;
 			}
 			if (titel === gesendet) titel = '';
 			melde('Aufgabe angelegt');
 			ausblenden = setTimeout(() => melde(''), 5000);
-			await update({ reset: false });
+			await refreshAll();
 		};
 	};
 </script>
 
-<form method="post" action="?/anlegen" {@attach enhance(sende)}>
+<div class="zeile">
 	<div class="meldung" role="status">{#if meldung}<p>{meldung}</p>{/if}</div>
-	<input
-		name="titel"
-		aria-label="Neue Aufgabe"
-		placeholder="Neue Aufgabe"
-		autocomplete="off"
-		enterkeyhint="done"
-		bind:value={titel}
-		bind:this={eingabe}
-	/>
-	<select name="faellig" aria-label="Fällig" bind:value={faellig}>
-		<option value="heute">Heute</option>
-		<option value="morgen">Morgen</option>
-		<option value="ohne">Ohne Datum</option>
-	</select>
-	<button aria-label="Hinzufügen">+</button>
-</form>
+	{#if sichtbar}
+		<form method="post" action="?/anlegen" {@attach enhance(sende)}>
+			<input
+				name="titel"
+				aria-label="Neue Aufgabe"
+				placeholder="Neue Aufgabe"
+				autocomplete="off"
+				enterkeyhint="done"
+				bind:value={titel}
+				bind:this={eingabe}
+			/>
+			<div class="auswahl">
+				<select name="faellig" aria-label="Fällig" bind:value={faellig}>
+					{#each Object.entries(faelligkeiten) as [wahl, name] (wahl)}
+						<option value={wahl}>{name}</option>
+					{/each}
+				</select>
+			</div>
+			<button aria-label="Hinzufügen">+</button>
+		</form>
+	{/if}
+</div>
 
 <style>
-	form {
+	.zeile {
 		position: relative;
+	}
+
+	form {
 		display: flex;
 		gap: 8px;
 		padding: 10px 16px;
@@ -80,6 +112,31 @@
 		background: var(--bg);
 	}
 
+	.auswahl {
+		position: relative;
+		flex: none;
+		width: 136px;
+	}
+
+	select {
+		width: 100%;
+		padding-right: 28px;
+		appearance: none;
+	}
+
+	.auswahl::after {
+		content: '';
+		position: absolute;
+		top: 19px;
+		right: 14px;
+		width: 8px;
+		height: 8px;
+		border: solid var(--soft);
+		border-width: 0 2px 2px 0;
+		transform: rotate(45deg);
+		pointer-events: none;
+	}
+
 	input {
 		flex: 1;
 	}
@@ -87,18 +144,6 @@
 	::placeholder {
 		color: var(--soft);
 		opacity: 1;
-	}
-
-	select {
-		flex: none;
-		width: 136px;
-		padding-right: 28px;
-		appearance: none;
-		/* Pfeil aus zwei Dreiecken, damit er die Farbe des Designs übernimmt */
-		background:
-			linear-gradient(45deg, transparent 50%, var(--soft) 50%) right 17px center / 6px 6px no-repeat,
-			linear-gradient(-45deg, transparent 50%, var(--soft) 50%) right 11px center / 6px 6px no-repeat,
-			var(--bg);
 	}
 
 	button {

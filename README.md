@@ -13,7 +13,7 @@ npm run dev
 
 Das Dashboard läuft dann unter <http://localhost:5173>. Die Daten liegen in `data/dashboard.db` und bleiben nach einem Neustart erhalten.
 
-Das Dashboard hat noch keine Zugangsprüfung. Deshalb nicht mit `--host` im WLAN freigeben und `build/index.js` nicht direkt starten, denn das lauscht auf allen Netzwerkadressen.
+Das Dashboard hat noch keine Zugangsprüfung und darf nach [ADR 0001](docs/adr/0001-zugriff-ueber-tailscale.md) nur über Tailscale erreichbar sein. Deshalb nicht mit `--host` im WLAN freigeben und `build/index.js` nicht direkt starten, denn das lauscht auf allen Netzwerkadressen.
 
 ## Testen
 
