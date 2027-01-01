@@ -107,12 +107,16 @@ test('Nach Mitternacht lässt sie sich auf der Seite von gestern nicht mehr öff
 	await anwendung.stelleUhr('2027-01-05T23:59:00+01:00');
 	await page.goto('/haushalt');
 	await legeHausarbeitAn(page, bad);
+	await reiter(page, 'Heute').click();
 	await kaestchen(page, 'Bad putzen').click();
-	await expect(page.getByRole('status')).toContainText('Erledigt');
+	// Erst nach dem Aktualisieren steht sie dort. Vorher käme mit der neuen Uhrzeit schon der nächste Tag.
+	await expect(abschnitt(page, 'Erledigt').getByText('Bad putzen')).toBeVisible();
 	await anwendung.stelleUhr('2027-01-06T00:00:00+01:00');
 	await kaestchen(page, 'Bad putzen').click();
 
 	await expect(page.getByRole('status')).toHaveText('Lässt sich nur am selben Tag wieder öffnen');
+	await expect(page.getByText('Bad putzen')).toHaveCount(0);
+	await reiter(page, 'Haushalt').click();
 	await expect(abschnitt(page, 'Später').getByRole('listitem')).toHaveText([
 		/Bad putzen\s*fällig Sa\., 9\. Jan\./
 	]);
