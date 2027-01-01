@@ -5,6 +5,7 @@
 		aendereHausarbeit,
 		einheiten,
 		fehlerIn,
+		startVorschlag,
 		type Hausarbeit,
 		type Hausarbeitsangaben
 	} from '#lib/regeln/hausarbeiten.ts';
@@ -30,7 +31,13 @@
 	let titel = $state(vorher?.titel ?? '');
 	let anzahl = $state(String(rhythmus.anzahl));
 	let einheit = $state(rhythmus.einheit);
-	let start = $state(rhythmus.start);
+	let gewaehlterStart = $state<Tag>();
+	const start = $derived(
+		gewaehlterStart ??
+			(vorher
+				? startVorschlag(vorher, { anzahl: Number(anzahl), einheit }, heute)
+				: rhythmus.start)
+	);
 	let notiz = $state(vorher?.notiz ?? '');
 	const felder: Partial<Record<'titel' | 'anzahl' | 'start', HTMLInputElement>> = {};
 
@@ -94,7 +101,7 @@
 			type="date"
 			aria-describedby="{kennung}-erklaerung"
 			readonly={sendet}
-			bind:value={start}
+			bind:value={() => start, (tag) => (gewaehlterStart = tag)}
 			bind:this={felder.start}
 		/>
 		<p class="erklaerung" id="{kennung}-erklaerung">

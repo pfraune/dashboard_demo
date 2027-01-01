@@ -5,6 +5,7 @@ import {
 	fehlerIn,
 	naechsterFaelligkeitstag,
 	ordneHausarbeiten,
+	startVorschlag,
 	type Einheit,
 	type Rhythmus
 } from './hausarbeiten';
@@ -97,6 +98,25 @@ describe('Eine Hausarbeit ändern', () => {
 		const geaendert = aendereHausarbeit(bad, { titel: bad.titel, notiz: null, rhythmus: neu });
 		expect(geaendert.erledigtBis).toBeNull();
 		expect(geaendert.faelligAm).toBe(faelligAm);
+	});
+});
+
+describe('Das vorgeschlagene Startdatum bei geändertem Rhythmus', () => {
+	const samstags = rhythmus(1, 'wochen', '2026-01-03');
+
+	test.each([
+		['der nächste Samstag statt eines Starts vor einem Jahr', samstags, null, '2027-01-01', '2027-01-02'],
+		['heute, wenn heute ein fester Tag ist', samstags, null, '2027-01-02', '2027-01-02'],
+		['der nächste feste Tag, wenn heute schon erledigt ist', samstags, '2027-01-02', '2027-01-02', '2027-01-09'],
+		['ein Startdatum in der Zukunft bleibt', rhythmus(1, 'wochen', '2027-03-06'), null, '2027-01-01', '2027-03-06'],
+		['am Monatsende der letzte Tag', rhythmus(1, 'monate', '2026-08-31'), null, '2027-02-10', '2027-02-28']
+	])('%s', (_, alt, erledigtBis, heute, tag) => {
+		expect(startVorschlag({ rhythmus: alt, erledigtBis }, { anzahl: 2, einheit: 'wochen' }, heute)).toBe(tag);
+	});
+
+	test('ohne Änderung an Anzahl und Einheit bleibt das Startdatum', () => {
+		const hausarbeit = { rhythmus: samstags, erledigtBis: null };
+		expect(startVorschlag(hausarbeit, { anzahl: 1, einheit: 'wochen' }, '2027-01-01')).toBe('2026-01-03');
 	});
 });
 

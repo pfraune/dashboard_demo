@@ -91,6 +91,23 @@ export function aendereHausarbeit<
 	};
 }
 
+/**
+ * Das Startdatum, das zu einer neuen Anzahl oder Einheit passt: der nächste offene feste Tag ab heute. So bleibt etwa
+ * der Samstag erhalten, aber kein alter Rückstand. Ohne Änderung bleibt das bisherige Startdatum.
+ */
+export function startVorschlag(
+	{ rhythmus, erledigtBis }: Pick<Hausarbeit, 'rhythmus' | 'erledigtBis'>,
+	neu: Pick<Rhythmus, 'anzahl' | 'einheit'>,
+	heute: Tag
+): Tag {
+	if (istGleich(rhythmus, { ...rhythmus, ...neu })) return rhythmus.start;
+	const gestern = tageSpaeter(heute, -1);
+	return naechsterFaelligkeitstag(
+		rhythmus,
+		erledigtBis !== null && erledigtBis > gestern ? erledigtBis : gestern
+	);
+}
+
 /** Verteilt Hausarbeiten auf die Abschnitte der Oberfläche, jeweils mit der ältesten Fälligkeit zuerst. */
 export function ordneHausarbeiten<H extends { faelligAm: Tag }>(hausarbeiten: H[], heute: Tag) {
 	const sortiert = nachFaelligkeit(hausarbeiten);

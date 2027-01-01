@@ -136,6 +136,39 @@ test('Ein geänderter Rhythmus gilt ab dem neuen Startdatum, auch aus „Heute�
 	]);
 });
 
+test('Wer nur Anzahl oder Einheit ändert, beginnt am nächsten festen Tag und ohne Rückstand', async ({
+	page
+}) => {
+	await page.goto('/haushalt');
+	await legeHausarbeitAn(page, { titel: 'Bad putzen', start: '2026-01-03' });
+	const formular = await oeffneFormular(page, 'Bad putzen', 'Hausarbeit');
+	const start = formular.getByLabel('Startdatum');
+	await expect(start).toHaveValue('2026-01-03');
+
+	await formular.getByLabel('Rhythmus').fill('2');
+	await expect(start).toHaveValue('2027-01-02');
+	// Zurückgestellt gilt wieder das alte Startdatum, sonst wäre der Rhythmus doch geändert.
+	await formular.getByLabel('Rhythmus').fill('1');
+	await expect(start).toHaveValue('2026-01-03');
+	await formular.getByLabel('Einheit').selectOption('Monate');
+	await expect(start).toHaveValue('2027-01-02');
+
+	// Ein selbst gewähltes Startdatum bleibt stehen.
+	await start.fill('2027-01-16');
+	await formular.getByLabel('Einheit').selectOption('Wochen');
+	await formular.getByLabel('Rhythmus').fill('3');
+	await expect(start).toHaveValue('2027-01-16');
+	await formular.getByRole('button', { name: 'Abbrechen' }).click();
+
+	await oeffneFormular(page, 'Bad putzen', 'Hausarbeit');
+	await formular.getByLabel('Rhythmus').fill('2');
+	await formular.getByRole('button', { name: 'Speichern' }).click();
+	await expect(formular).toBeHidden();
+	await expect(abschnitt(page, 'Später').getByRole('listitem')).toHaveText([
+		/Bad putzen\s*fällig morgen · alle 2 Wochen/
+	]);
+});
+
 test('Ohne Titel, Anzahl oder Startdatum wird nicht gespeichert', async ({ page, anwendung }) => {
 	await page.goto('/haushalt');
 	await page.getByRole('button', { name: 'Neue Hausarbeit' }).click();
