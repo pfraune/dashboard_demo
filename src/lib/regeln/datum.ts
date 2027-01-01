@@ -21,3 +21,7 @@ export function tageSpaeter(tag: Tag, anzahl: number): Tag {
 	datum.setUTCDate(datum.getUTCDate() + anzahl);
 	return datum.toISOString().slice(0, 10);
 }
+
+export function tageZwischen(von: Tag, bis: Tag): number {
+	return (Date.parse(`${bis}T00:00:00Z`) - Date.parse(`${von}T00:00:00Z`)) / 86_400_000;
+}

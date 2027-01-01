@@ -1,4 +1,4 @@
-import { tageSpaeter, type Tag } from '#lib/regeln/datum.ts';
+import { tageSpaeter, tageZwischen, type Tag } from '#lib/regeln/datum.ts';
 
 const format = (optionen: Intl.DateTimeFormatOptions) => {
 	const ausgabe = new Intl.DateTimeFormat('de-DE', { ...optionen, timeZone: 'UTC' });
@@ -15,4 +15,10 @@ export function datumAus(tag: Tag, heute: Tag): string {
 	if (tag === heute) return 'heute';
 	if (tag === tageSpaeter(heute, 1)) return 'morgen';
 	return kurzesDatum(tag);
+}
+
+/** z. B. „überfällig seit gestern“ oder „überfällig seit 3 Tagen“ */
+export function ueberfaelligSeit(tag: Tag, heute: Tag): string {
+	const tage = tageZwischen(tag, heute);
+	return `überfällig seit ${tage === 1 ? 'gestern' : `${tage} Tagen`}`;
 }

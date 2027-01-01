@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { tagInBerlin, tageSpaeter } from './datum';
+import { tagInBerlin, tageSpaeter, tageZwischen } from './datum';
 
 describe('Der heutige Tag richtet sich nach deutscher Zeit', () => {
 	test.each([
@@ -24,5 +24,16 @@ describe('Der folgende Tag', () => {
 		['am Tag der Umstellung auf Winterzeit', '2027-10-31', '2027-11-01']
 	])('%s', (_, tag, folgetag) => {
 		expect(tageSpaeter(tag, 1)).toBe(folgetag);
+	});
+});
+
+describe('Der Abstand zwischen zwei Tagen', () => {
+	test.each([
+		['am selben Tag', '2027-01-01', '2027-01-01', 0],
+		['über den Jahreswechsel', '2026-12-30', '2027-01-02', 3],
+		['über die Umstellung auf Sommerzeit', '2027-03-27', '2027-03-29', 2],
+		['über die Umstellung auf Winterzeit', '2027-10-30', '2027-11-01', 2]
+	])('%s', (_, von, bis, tage) => {
+		expect(tageZwischen(von, bis)).toBe(tage);
 	});
 });
