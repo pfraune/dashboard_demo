@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from './anwendung';
-import { abschnitt, kaestchen, legeAn } from './bedienung';
+import { abschnitt, kaestchen, legeAn, oeffneFormular } from './bedienung';
 
 const seiten = ['/', '/aufgaben', '/haushalt'];
 
@@ -50,7 +50,25 @@ for (const [design, hintergrund] of [
 				await pruefe();
 			}
 
-			// Und mit Überfälligem
+			// Das Formular mit Notiz, Rückfrage und Meldung
+			await page.goto('/aufgaben');
+			const formular = await oeffneFormular(page, 'Zahnarzt anrufen');
+			await formular.getByLabel('Notiz').fill('Kontrolltermin ausmachen');
+			await pruefe();
+			await formular.getByRole('button', { name: 'Löschen' }).click();
+			await expect(formular.getByRole('button', { name: 'Wirklich löschen?' })).toBeEnabled();
+			await page.route('**/*aendern*', (route) => route.abort());
+			await formular.getByRole('button', { name: 'Speichern' }).click();
+			await expect(formular.getByRole('alert')).toBeVisible();
+			await pruefe();
+			await page.unroute('**/*aendern*');
+			const nachgeladen = page.waitForResponse('**/__data.json*');
+			await formular.getByRole('button', { name: 'Speichern' }).click();
+			await expect(page.getByRole('listitem').getByText('Kontrolltermin ausmachen')).toBeVisible();
+			// Sonst unterbricht der nächste Seitenaufruf das Nachladen, und SvelteKit ruft die alte Seite neu auf.
+			await (await nachgeladen).finished();
+
+			// Und mit Überfälligem samt Notiz
 			await anwendung.stelleUhr('2027-01-04T12:00:00+01:00');
 			for (const seite of seiten) {
 				await page.goto(seite);

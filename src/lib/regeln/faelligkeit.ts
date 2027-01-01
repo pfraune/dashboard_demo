@@ -1,6 +1,6 @@
 import { tageSpaeter, type Tag } from './datum';
 
-/** Was die Eingabezeile als Fälligkeit anbietet, mit der Beschriftung in der Auswahl. */
+/** Was Eingabezeile und Formular als Fälligkeit anbieten, mit der Beschriftung. */
 export const faelligkeiten = {
 	heute: 'Heute',
 	morgen: 'Morgen',

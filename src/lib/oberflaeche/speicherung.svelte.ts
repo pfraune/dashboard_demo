@@ -2,6 +2,7 @@ import type { SubmitFunction } from '$app/forms';
 import { refreshAll } from '$app/navigation';
 import { createContext } from 'svelte';
 import { SvelteMap } from 'svelte/reactivity';
+import type { Angaben, Aufgabe } from '#lib/regeln/aufgaben.ts';
 
 const NICHT_GESPEICHERT = 'Nicht gespeichert, erneut versuchen';
 const HOECHSTENS_WARTEN = 15_000;
@@ -21,8 +22,8 @@ interface Fehler {
 	seit: number;
 }
 
-/** Was gespeichert wird: eine neue Aufgabe oder das Kästchen der Aufgabe mit dieser Kennung */
-type Gegenstand = 'neueAufgabe' | number;
+/** Was gespeichert wird: eine neue Aufgabe, das offene Formular oder das Kästchen der Aufgabe mit dieser Kennung */
+type Gegenstand = 'neueAufgabe' | 'formular' | number;
 
 interface Haken {
 	erledigt: boolean;
@@ -54,6 +55,8 @@ export class Speicherung {
 	hinweis = $state<Hinweis>();
 	/** Angetippte Kästchen, bis der neue Stand geladen ist. */
 	#haken = new SvelteMap<number, Haken>();
+	/** Im Formular Gespeichertes, bis der neue Stand geladen ist. */
+	#aenderungen = new SvelteMap<number, Angaben | 'geloescht'>();
 	#ausblenden: ReturnType<typeof setTimeout> | undefined;
 	#erneutLaden: ReturnType<typeof setTimeout> | undefined;
 	#lauf = 0;
@@ -64,7 +67,21 @@ export class Speicherung {
 
 	/** Jeder Text nur einmal, auch wenn mehreres gescheitert ist. */
 	get fehler(): string[] {
-		return [...new Set([...this.#fehler.values()].map(({ text }) => text))];
+		const sichtbar = [...this.#fehler].filter(([gegenstand]) => gegenstand !== 'formular');
+		return [...new Set(sichtbar.map(([, { text }]) => text))];
+	}
+
+	/** Steht im Formular selbst, weil es die übrigen Meldungen verdeckt. */
+	get formularfehler(): string | undefined {
+		return this.#fehler.get('formular')?.text;
+	}
+
+	zeigeFormularfehler(text: string) {
+		this.#zeigeFehler('formular', text);
+	}
+
+	vergissFormularfehler() {
+		this.#fehler.delete('formular');
 	}
 
 	zeigeHinweis(hinweis: Hinweis) {
@@ -82,15 +99,24 @@ export class Speicherung {
 	/** Ein eben erst erschienener Fehler soll nicht ungesehen verschwinden, nur weil schon das Nächste angetippt ist. */
 	#raeumeFehlerAuf(gegenstand: Gegenstand) {
 		for (const [anderer, { seit }] of [...this.#fehler]) {
-			if (anderer === gegenstand || Date.now() - seit >= HINWEIS_DAUER) this.#fehler.delete(anderer);
+			// Das Formular verdeckt die übrigen Meldungen, sie waren also vielleicht nie zu sehen.
+			const gesehen = gegenstand !== 'formular' && Date.now() - seit >= HINWEIS_DAUER;
+			if (anderer === gegenstand || gesehen) this.#fehler.delete(anderer);
 		}
 	}
 
-	/** Gemeinsamer Ablauf nach dem Abschicken eines Formulars, Rückgabewert für `enhance`. */
+	/**
+	 * Gemeinsamer Ablauf nach dem Abschicken eines Formulars, Rückgabewert für `enhance`.
+	 * `fehlertext` erscheint, wenn die Anwendung keinen eigenen Grund nennt.
+	 */
 	sende(
 		{ controller }: Formular,
 		gegenstand: Gegenstand,
-		{ gespeichert, gescheitert }: { gespeichert: () => void; gescheitert: () => void }
+		{
+			gespeichert,
+			gescheitert,
+			fehlertext = NICHT_GESPEICHERT
+		}: { gespeichert: () => void; gescheitert: () => void; fehlertext?: string }
 	): Awaited<ReturnType<SubmitFunction>> {
 		this.#raeumeFehlerAuf(gegenstand);
 		this.hinweis = undefined;
@@ -98,7 +124,7 @@ export class Speicherung {
 		const abbruch = setTimeout(() => {
 			controller.abort();
 			gescheitert();
-			this.#zeigeFehler(gegenstand, NICHT_GESPEICHERT);
+			this.#zeigeFehler(gegenstand, fehlertext);
 		}, HOECHSTENS_WARTEN);
 
 		return async ({ result }) => {
@@ -110,12 +136,24 @@ export class Speicherung {
 			} else {
 				gescheitert();
 				const grund = result.type === 'failure' ? result.data?.meldung : undefined;
-				this.#zeigeFehler(gegenstand, grund ?? NICHT_GESPEICHERT);
+				this.#zeigeFehler(gegenstand, grund ?? fehlertext);
 				// Eine Ablehnung heißt meist, dass die Seite veraltet ist.
 				if (result.type !== 'failure') return;
 			}
 			await this.aktualisiere();
 		};
+	}
+
+	merkeAenderung(id: number, aenderung: Angaben | 'geloescht') {
+		this.#aenderungen.set(id, aenderung);
+	}
+
+	/** Die geladenen Aufgaben mit allem, was seitdem gespeichert wurde. Sonst öffnet das Formular einen alten Stand. */
+	mitAenderungen(geladen: Aufgabe[]): Aufgabe[] {
+		return geladen.flatMap((aufgabe) => {
+			const aenderung = this.#aenderungen.get(aufgabe.id);
+			return aenderung === 'geloescht' ? [] : [{ ...aufgabe, ...aenderung }];
+		});
 	}
 
 	/** Zeigt das Kästchen sofort so, wie es angetippt wurde. */
@@ -151,6 +189,7 @@ export class Speicherung {
 		clearTimeout(this.#erneutLaden);
 		const lauf = ++this.#lauf;
 		const gespeichert = [...this.#haken].filter(([, haken]) => haken.gespeichert);
+		const aenderungen = [...this.#aenderungen];
 
 		const erreichbar = await istErreichbar();
 		if (lauf !== this.#lauf) return;
@@ -168,6 +207,9 @@ export class Speicherung {
 		if (location.pathname !== pfad) return this.aktualisiere();
 		for (const [id, haken] of gespeichert) {
 			if (this.#haken.get(id) === haken) this.#haken.delete(id);
+		}
+		for (const [id, aenderung] of aenderungen) {
+			if (this.#aenderungen.get(id) === aenderung) this.#aenderungen.delete(id);
 		}
 	}
 }

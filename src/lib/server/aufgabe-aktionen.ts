@@ -1,4 +1,5 @@
 import { fail, type RequestEvent } from '@sveltejs/kit';
+import { aendere, loesche } from './aufgabe-aendern.ts';
 import { legeAufgabeAn } from './aufgabe-anlegen.ts';
 import { hakeAufgabeAb, oeffneAufgabe } from './aufgaben.ts';
 
@@ -15,4 +16,10 @@ async function oeffne({ request }: RequestEvent) {
 }
 
 /** Alle Formularaktionen für Aufgaben, gemeinsam für Heute und Aufgaben. */
-export const aufgabenAktionen = { anlegen: legeAufgabeAn, abhaken: hakeAb, oeffnen: oeffne };
+export const aufgabenAktionen = {
+	anlegen: legeAufgabeAn,
+	abhaken: hakeAb,
+	oeffnen: oeffne,
+	aendern: aendere,
+	loeschen: loesche
+};

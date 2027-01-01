@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { enhance, type SubmitFunction } from '$app/forms';
+	import { TITEL_FEHLT } from '#lib/regeln/aufgaben.ts';
 	import { faelligkeiten, type Faelligkeit } from '#lib/regeln/faelligkeit.ts';
 	import { speicherung } from './speicherung.svelte.ts';
 
@@ -23,7 +24,7 @@
 		}
 		eingabe?.focus();
 		if (!titel.trim()) {
-			stand.zeigeHinweis({ text: 'Bitte einen Titel eingeben' });
+			stand.zeigeHinweis({ text: TITEL_FEHLT });
 			return formular.cancel();
 		}
 

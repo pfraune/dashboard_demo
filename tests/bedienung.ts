@@ -13,3 +13,11 @@ export async function legeAn(page: Page, titel: string, faellig?: string) {
 
 export const kaestchen = (page: Page, titel: string) =>
 	page.getByRole('checkbox', { name: titel, exact: true });
+
+/** Tippt auf den Text einer Aufgabe und liefert das Formular, das sich öffnet. */
+export async function oeffneFormular(page: Page, titel: string) {
+	await page.getByRole('listitem').getByRole('button', { name: titel }).click();
+	const formular = page.getByRole('dialog', { name: 'Aufgabe ändern' });
+	await expect(formular).toBeVisible();
+	return formular;
+}
