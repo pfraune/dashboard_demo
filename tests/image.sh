@@ -65,6 +65,16 @@ warte() {
 }
 
 warte
+
+# Sonst liefe auf dem Server eine andere Version als in den Tests.
+node_soll=v$(tr -d '[:space:]' < "$(dirname "$0")/../.node-version")
+node_ist=$(docker exec "$name" node --version)
+if [ "$node_ist" != "$node_soll" ]; then
+	echo "FEHLER: Im Image läuft Node $node_ist, in .node-version steht $node_soll." >&2
+	exit 1
+fi
+echo "ok: Node $node_ist wie in .node-version"
+
 erwarte 403 GET /
 erwarte 403 GET /__data.json
 erwarte 403 GET / fremd@example.com

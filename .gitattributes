@@ -1,2 +1,2 @@
-*.sh text eol=lf
-Dockerfile text eol=lf
+# Überall LF, auch unter Windows: Skripte und Container brauchen es, und Textersetzungen treffen zuverlässig.
+* text=auto eol=lf
