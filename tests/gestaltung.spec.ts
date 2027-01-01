@@ -62,8 +62,11 @@ for (const [design, hintergrund] of [
 			await expect(formular.getByRole('alert')).toBeVisible();
 			await pruefe();
 			await page.unroute('**/*aendern*');
+			const nachgeladen = page.waitForResponse('**/__data.json*');
 			await formular.getByRole('button', { name: 'Speichern' }).click();
 			await expect(page.getByRole('listitem').getByText('Kontrolltermin ausmachen')).toBeVisible();
+			// Sonst unterbricht der nächste Seitenaufruf das Nachladen, und SvelteKit ruft die alte Seite neu auf.
+			await (await nachgeladen).finished();
 
 			// Und mit Überfälligem samt Notiz
 			await anwendung.stelleUhr('2027-01-04T12:00:00+01:00');

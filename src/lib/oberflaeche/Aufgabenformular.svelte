@@ -125,7 +125,8 @@
 		kopf.focus();
 	}}
 >
-	<form method="post" action="/aufgaben?/aendern" {@attach enhance(speichere)}>
+	<!-- novalidate, weil WebKit ein per „Ohne Datum“ geleertes Datumsfeld mitunter für unvollständig hält und dann nicht absendet. -->
+	<form method="post" action="/aufgaben?/aendern" novalidate {@attach enhance(speichere)}>
 		<h2 id="{kennung}-kopf" tabindex="-1" bind:this={kopf}>Aufgabe ändern</h2>
 		<input type="hidden" name="id" value={id} />
 
@@ -157,7 +158,6 @@
 			id="{kennung}-faellig"
 			name="faellig"
 			type="date"
-			max="9999-12-31"
 			readonly={sendet}
 			bind:value={faellig}
 		/>
