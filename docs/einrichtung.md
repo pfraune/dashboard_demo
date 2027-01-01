@@ -116,29 +116,28 @@ Im Protokoll erscheint ein Link `https://login.tailscale.com/a/…`. Ihn öffnen
 
 ## Aktualisieren
 
-Als root:
-
 ```sh
-bash /opt/dashboard/einstellungen/dashboard.sh aktualisieren
+sudo bash /opt/dashboard/einstellungen/dashboard.sh aktualisieren
 ```
 
 Der Befehl sichert zuerst die Datenbank, holt dann die neueste Version von Dashboard und Tailscale und startet neu. Schlägt die Sicherung oder das Herunterladen fehl, bricht er ab und die alte Version läuft weiter. Die installierte Version trägt er in `.env` ein.
 
 Die letzten drei Sicherungen vor Updates bleiben unverschlüsselt in `/opt/dashboard/sicherungen`. Der Dateiname nennt den Zeitpunkt in UTC und die Version, zu der die Sicherung gehört.
 
-Fehlt `dashboard.sh` auf dem Server, weil er vorher eingerichtet wurde, einmalig als root holen:
+Fehlt `dashboard.sh` auf dem Server, weil er vorher eingerichtet wurde, einmalig holen. Der Ordner ist nur für root lesbar, deshalb zuerst `sudo -i`:
 
 ```sh
+sudo -i
 cd /opt/dashboard/einstellungen
 curl -fsSo dashboard.sh https://raw.githubusercontent.com/pfraune/dashboard_demo/main/betrieb/dashboard.sh
 ```
 
 ## Zur vorherigen Version zurückkehren
 
-Macht ein Update Probleme, als root:
+Macht ein Update Probleme:
 
 ```sh
-bash /opt/dashboard/einstellungen/dashboard.sh zurueckkehren
+sudo bash /opt/dashboard/einstellungen/dashboard.sh zurueckkehren
 ```
 
 Der Befehl stellt die Version vor dem letzten Update samt der Sicherung von damals her. **Alles, was seitdem eingetragen oder geändert wurde, geht endgültig verloren.** Deshalb nennt er vorher Version und Zeitpunkt und macht erst nach der Eingabe `ja` weiter.
