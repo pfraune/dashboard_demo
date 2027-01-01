@@ -1,4 +1,4 @@
-import { expect, test } from './anwendung';
+import { expect, nachgeladen, test } from './anwendung';
 import { abschnitt, kaestchen, legeAn, legeHausarbeitAn, oeffneFormular, reiter } from './bedienung';
 
 // „Bad putzen“ steht jeden Samstag an: am 2., 9. und 16. Januar 2027.
@@ -212,8 +212,11 @@ test('Scheitert das Speichern, springt nur ihr Kästchen zurück und ein Hinweis
 test('Ging beim Wiederöffnen nur die Antwort verloren, gelingt der zweite Versuch', async ({ page }) => {
 	await page.goto('/haushalt');
 	await legeHausarbeitAn(page, { titel: 'Bad putzen', start: '2026-12-31' });
+	await reiter(page, 'Heute').click();
 	await kaestchen(page, 'Bad putzen').click();
-	await expect(page.getByRole('status')).toContainText('Erledigt');
+	await expect(abschnitt(page, 'Erledigt').getByText('Bad putzen')).toBeVisible();
+	// Sonst kann der verspätete Stand das Kästchen schon vor dem zweiten Versuch öffnen.
+	await nachgeladen(page);
 	await page.route(
 		'**/*oeffnen*',
 		async (route) => {
@@ -227,7 +230,7 @@ test('Ging beim Wiederöffnen nur die Antwort verloren, gelingt der zweite Versu
 
 	await kaestchen(page, 'Bad putzen').click();
 	await expect(page.getByRole('status')).toHaveText('Wieder offen');
-	await expect(abschnitt(page, 'Jetzt dran').getByRole('listitem')).toHaveText([
+	await expect(abschnitt(page, 'Zu erledigen').getByRole('listitem')).toHaveText([
 		/überfällig seit gestern/
 	]);
 });

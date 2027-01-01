@@ -1,4 +1,4 @@
-import { test as basis } from '@playwright/test';
+import { test as basis, type Page, type Request } from '@playwright/test';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { once } from 'node:events';
 import { mkdtemp, rename, rm, writeFile } from 'node:fs/promises';
@@ -82,6 +82,60 @@ export class Anwendung {
 	}
 }
 
+const nachladen = new WeakMap<Page, () => Promise<void>>();
+
+/** Wartet, bis die Seite nach dem letzten Speichern den neuen Stand geladen hat. */
+export const nachgeladen = (page: Page) => nachladen.get(page)?.();
+
+/**
+ * Nach jedem Speichern lädt die Seite im Hintergrund den neuen Stand: erst ein `HEAD`, dann `__data.json`.
+ * Unterbricht ein Seitenaufruf das, ruft SvelteKit die alte Seite neu auf und bricht so wiederum den Seitenaufruf ab.
+ * Deshalb warten `goto` und `reload` hier, bis das Nachladen fertig ist.
+ */
+function wartetAufNachladen(page: Page) {
+	let erwartet: 'HEAD' | 'Daten' | undefined;
+	let daten: Request | undefined;
+	const art = (anfrage: Request) => {
+		if (anfrage.isNavigationRequest()) return;
+		if (anfrage.method() === 'POST') return 'Aktion';
+		if (anfrage.method() === 'HEAD') return 'HEAD';
+		if (new URL(anfrage.url()).pathname.endsWith('__data.json')) return 'Daten';
+	};
+	page.on('request', (anfrage) => {
+		if (art(anfrage) === 'HEAD') erwartet = 'HEAD';
+		// Ein Abruf von vor dem `HEAD`, etwa von einem Reiterwechsel, bringt vielleicht noch den alten Stand.
+		if (art(anfrage) === 'Daten' && erwartet === 'Daten') daten = anfrage;
+	});
+	page.on('response', (antwort) => {
+		// Auch nach einer Ablehnung lädt die Seite nach, nur nicht nach einem Fehler der Anwendung.
+		if (art(antwort.request()) === 'Aktion' && antwort.status() < 500) erwartet = 'HEAD';
+		if (art(antwort.request()) === 'HEAD') erwartet = 'Daten';
+	});
+	page.on('requestfinished', (anfrage) => {
+		if (anfrage === daten && erwartet === 'Daten') erwartet = undefined;
+	});
+	page.on('requestfailed', (anfrage) => {
+		if (art(anfrage) === 'HEAD' || anfrage === daten) erwartet = undefined;
+	});
+
+	nachladen.set(page, async () => {
+		const ende = Date.now() + 5_000;
+		while (erwartet) {
+			if (Date.now() > ende) throw new Error(`Das Nachladen ist nicht fertig geworden: ${erwartet} fehlt`);
+			await new Promise((weiter) => setTimeout(weiter, 5));
+		}
+	});
+	const { goto, reload } = page;
+	page.goto = async (...angaben) => {
+		await nachgeladen(page);
+		return goto.apply(page, angaben);
+	};
+	page.reload = async (...angaben) => {
+		await nachgeladen(page);
+		return reload.apply(page, angaben);
+	};
+}
+
 export const test = basis.extend<{ anwendung: Anwendung }>({
 	anwendung: [
 		async ({}, use) => {
@@ -99,7 +153,11 @@ export const test = basis.extend<{ anwendung: Anwendung }>({
 		},
 		{ auto: true }
 	],
-	baseURL: async ({ anwendung }, use) => use(anwendung.adresse)
+	baseURL: async ({ anwendung }, use) => use(anwendung.adresse),
+	page: async ({ page }, use) => {
+		wartetAufNachladen(page);
+		await use(page);
+	}
 });
 
 export { expect } from '@playwright/test';
