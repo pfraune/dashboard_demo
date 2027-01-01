@@ -17,6 +17,7 @@ async function freierPort(): Promise<number> {
 
 /** Das Konto, mit dem die Tests zugreifen. Im Betrieb nennt Tailscale Serve es in derselben Kopfzeile. */
 export const konto = 'ich@example.com';
+export const alsKonto = (name: string) => ({ 'Tailscale-User-Login': name });
 
 /** Die gebaute Anwendung mit eigener Datenbank und stellbarer Uhr. */
 export class Anwendung {
@@ -159,7 +160,7 @@ export const test = basis.extend<{ anwendung: Anwendung }>({
 		{ auto: true }
 	],
 	baseURL: async ({ anwendung }, use) => use(anwendung.adresse),
-	extraHTTPHeaders: { 'Tailscale-User-Login': konto },
+	extraHTTPHeaders: alsKonto(konto),
 	page: async ({ page }, use) => {
 		wartetAufNachladen(page);
 		await use(page);

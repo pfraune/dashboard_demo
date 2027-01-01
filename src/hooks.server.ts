@@ -7,7 +7,8 @@ export const init: ServerInit = () => {
 	datenbank();
 };
 
-// Läuft vor jeder Seite, jedem Datenabruf und jedem Speichern.
+// Läuft vor jeder Seite, jedem Datenabruf und jedem Speichern. Nur Skripte, Schrift, Symbole und Manifest liefert
+// der Server vorher aus. Sie enthalten nichts Persönliches und stehen ohnehin im öffentlichen Repo.
 export const handle: Handle = ({ event, resolve }) => {
 	const grund = ablehnung(event.request.headers);
 	if (!grund) return resolve(event);

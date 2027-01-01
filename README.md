@@ -29,7 +29,7 @@ npx playwright install webkit
 
 | Befehl                 | Prüft                                                         |
 | ---------------------- | ------------------------------------------------------------- |
-| `npm test`             | alles                                                         |
+| `npm test`             | alles außer dem Image                                         |
 | `npm run check`        | Typen                                                         |
 | `npm run test:regeln`  | die Regeln für Datum, Aufgaben und Hausarbeiten               |
 | `npm run test:browser` | die gebaute Anwendung im Browser in Handygröße, mit Kontrasten |

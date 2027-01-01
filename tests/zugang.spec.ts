@@ -1,21 +1,21 @@
 import type { APIRequestContext } from '@playwright/test';
-import { expect, konto, test, type Anwendung } from './anwendung';
+import { alsKonto, expect, konto, test, type Anwendung } from './anwendung';
 import { legeAn } from './bedienung';
 
 /** Fragt Seite, Daten und Speichern an, so wie es Tailscale Serve mit diesem Konto täte. */
 async function antworten(
 	request: APIRequestContext,
 	{ adresse }: Anwendung,
-	angabe: Record<string, string> = {}
+	kopfzeilen: Record<string, string> = {}
 ) {
 	const alle = [
-		await request.get('/', { headers: angabe }),
-		await request.get('/__data.json', { headers: angabe }),
+		await request.get('/', { headers: kopfzeilen }),
+		await request.get('/__data.json', { headers: kopfzeilen }),
 		await request.post('/?/anlegen', {
-			headers: { ...angabe, origin: adresse },
+			headers: { ...kopfzeilen, origin: adresse },
 			form: { titel: 'Untergeschoben', faellig: 'heute' }
 		}),
-		await request.get('/gibt-es-nicht', { headers: angabe })
+		await request.get('/gibt-es-nicht', { headers: kopfzeilen })
 	];
 	return Promise.all(
 		alle.map(async (antwort) => ({ status: antwort.status(), text: await antwort.text() }))
@@ -44,8 +44,7 @@ test('Ein fremdes Konto wird abgelehnt, auch für Daten und zum Speichern', asyn
 	await page.goto('/');
 	await legeAn(page, 'Zahnarzt anrufen');
 	for (const fremd of ['fremd@example.com', `x${konto}`, `${konto}.example.org`, ',', ' ']) {
-		const angabe = { 'Tailscale-User-Login': fremd };
-		for (const { status, text } of await antworten(request, anwendung, angabe)) {
+		for (const { status, text } of await antworten(request, anwendung, alsKonto(fremd))) {
 			expect(status).toBe(403);
 			expect(text).toContain('Kein Zugang');
 			expect(text).not.toContain('Zahnarzt');
@@ -62,12 +61,12 @@ test('Die Liste darf mehrere Konten enthalten, Groß- und Kleinschreibung ist eg
 }) => {
 	await anwendung.stoppe();
 	await anwendung.starte({ DASHBOARD_KONTEN: 'eins@example.com, Zwei@Example.com' });
-	for (const [angabe, status] of [
+	for (const [name, status] of [
 		['eins@example.com', 200],
 		['zwei@example.com', 200],
 		[konto, 403]
 	] as const) {
-		const antwort = await request.get('/', { headers: { 'Tailscale-User-Login': angabe } });
+		const antwort = await request.get('/', { headers: alsKonto(name) });
 		expect(antwort.status()).toBe(status);
 	}
 });

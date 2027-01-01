@@ -1,12 +1,14 @@
-# Die Version muss zu .node-version passen.
-FROM node:26.15.1-slim AS bau
+# Muss zu .node-version passen.
+ARG NODE_VERSION=26.15.1
+
+FROM node:${NODE_VERSION}-slim AS bau
 WORKDIR /app
 COPY package.json package-lock.json .npmrc ./
 RUN npm ci --ignore-scripts
 COPY . .
 RUN npm run build && npm prune --omit=dev --ignore-scripts
 
-FROM node:26.15.1-slim
+FROM node:${NODE_VERSION}-slim
 WORKDIR /app
 # Ein Socket statt eines Ports: Tailscale im Userspace-Modus reicht jeden Port auf 127.0.0.1 ins Tailnet durch,
 # und dort ließe sich die Kontoangabe fälschen. Den Socket erreicht nur Tailscale Serve.

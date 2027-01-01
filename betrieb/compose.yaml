@@ -16,12 +16,8 @@ services:
       DASHBOARD_KONTEN: ${DASHBOARD_KONTEN:-}
     volumes:
       - socket:/run/dashboard
-      - type: bind
-        source: ../daten
-        target: /daten
-        bind:
-          create_host_path: false
-          selinux: Z
+      # Z gibt den Ordner für SELinux frei. In der langen Schreibweise mit `create_host_path` ginge das still verloren.
+      - ../daten:/daten:Z
 
   tailscale:
     <<: *selinux
@@ -48,12 +44,7 @@ services:
         read_only: true
         volume:
           nocopy: true
-      - type: bind
-        source: ../zugangsdaten/tailscale
-        target: /zugangsdaten
-        bind:
-          create_host_path: false
-          selinux: Z
+      - ../zugangsdaten/tailscale:/zugangsdaten:Z
 
 volumes:
   socket:

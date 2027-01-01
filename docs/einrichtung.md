@@ -9,7 +9,7 @@ Das Repo ist öffentlich. Würde GitHub Actions das Paket selbst anlegen, wäre 
 ```sh
 gh auth refresh -s write:packages
 gh auth token | docker login ghcr.io -u pfraune --password-stdin
-printf 'FROM scratch\nLABEL zweck=platzhalter\n' | docker build -t ghcr.io/pfraune/dashboard:platzhalter -
+echo 'FROM busybox' | docker build -t ghcr.io/pfraune/dashboard:platzhalter -
 docker push ghcr.io/pfraune/dashboard:platzhalter
 ```
 
@@ -35,6 +35,8 @@ sudo dnf config-manager --add-repo https://download.docker.com/linux/rhel/docker
 sudo dnf -y install docker-ce docker-ce-cli containerd.io docker-compose-plugin
 sudo systemctl enable --now docker
 ```
+
+Meldet `dnf` einen Konflikt mit `podman` oder `runc`, diese zuerst mit `sudo dnf remove podman runc` entfernen, falls nichts anderes auf dem Server sie braucht.
 
 `enable` sorgt dafür, dass nach einem Neustart des Servers alles von selbst startet.
 
@@ -101,4 +103,4 @@ Im Protokoll erscheint ein Link `https://login.tailscale.com/a/…`. Ihn öffnen
 | „Kein Zugang: Die Anfrage nennt kein Tailscale-Konto“ | Das aufrufende Gerät hat einen Tag. Ihn in der Geräteliste entfernen.                       |
 | Seite lädt nicht                                      | Ist Tailscale auf dem iPhone verbunden? Sonst `docker compose logs tailscale` ansehen.     |
 | 502                                                   | Das Dashboard läuft nicht. `docker compose logs dashboard` nennt den Grund.                |
-| `bind source path does not exist`                     | Ein Ordner aus Schritt 4 fehlt.                                                            |
+| `unable to open database file` im Protokoll           | Der Ordner `daten` gehört nicht dem Benutzer 1000, siehe Schritt 4.                        |
