@@ -1,16 +1,9 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import { istUeberfaellig } from '#lib/regeln/aufgaben.ts';
+	import { istUeberfaellig, type Aufgabe } from '#lib/regeln/aufgaben.ts';
 	import type { Tag } from '#lib/regeln/datum.ts';
 	import { datumAus, ueberfaelligSeit } from './datumstext.ts';
 	import { speicherung } from './speicherung.svelte.ts';
-
-	interface Aufgabe {
-		id: number;
-		titel: string;
-		faelligAm: Tag | null;
-		erledigtAm: Tag | null;
-	}
 
 	interface Props {
 		titel: string;

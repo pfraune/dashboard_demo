@@ -1,10 +1,12 @@
 <script lang="ts">
 	import '@fontsource-variable/figtree';
 	import '../app.css';
+	import { goto, preloadData } from '$app/navigation';
 	import { page } from '$app/state';
 	import Eingabezeile from '#lib/oberflaeche/Eingabezeile.svelte';
 	import Meldungen from '#lib/oberflaeche/Meldungen.svelte';
 	import { setzeSpeicherung, Speicherung } from '#lib/oberflaeche/speicherung.svelte.ts';
+	import { tagInBerlin } from '#lib/regeln/datum.ts';
 	import type { LayoutProps } from './$types';
 
 	let { children, data }: LayoutProps = $props();
@@ -15,12 +17,49 @@
 		if (document.visibilityState === 'visible') stand.aktualisiere();
 	};
 
+	// Bleibt das Dashboard über Mitternacht offen, soll dort nicht der gestrige Tag stehen.
+	$effect(() => {
+		const uhr = setInterval(() => {
+			if (tagInBerlin(new Date()) !== data.heute) nachVorn();
+		}, 60_000);
+		return () => clearInterval(uhr);
+	});
+
 	const reiter = [
 		{ pfad: '/', name: 'Heute', eingabezeile: true },
 		{ pfad: '/aufgaben', name: 'Aufgaben', eingabezeile: true },
 		{ pfad: '/haushalt', name: 'Haushalt', eingabezeile: false }
 	] as const;
 	const aktiv = $derived(reiter.find(({ pfad }) => pfad === page.url.pathname));
+
+	let ziel: string;
+	let laedt = false;
+
+	/**
+	 * Lädt den Reiter, bevor er wechselt. Ein gewöhnlicher Link ruft ohne Verbindung die ganze Seite neu auf,
+	 * Meldungen und begonnene Eingaben wären dann weg.
+	 */
+	async function wechsle(ereignis: MouseEvent, pfad: string) {
+		if (ereignis.metaKey || ereignis.ctrlKey || ereignis.shiftKey) return;
+		ereignis.preventDefault();
+		ziel = pfad;
+		// Nacheinander, weil SvelteKit nur das zuletzt begonnene Laden ohne Neuaufruf scheitern lässt.
+		if (laedt) return;
+		laedt = true;
+		let geladen: string;
+		let ergebnis;
+		do {
+			geladen = ziel;
+			ergebnis = await preloadData(geladen);
+		} while (geladen !== ziel);
+		laedt = false;
+
+		if (ergebnis.type === 'error') {
+			stand.zeigeHinweis({ text: 'Nicht geladen, erneut versuchen' });
+		} else {
+			await goto(geladen);
+		}
+	}
 </script>
 
 <svelte:document onvisibilitychange={nachVorn} />
@@ -37,7 +76,11 @@
 	<Eingabezeile sichtbar={aktiv?.eingabezeile ?? false} />
 	<nav aria-label="Bereiche">
 		{#each reiter as { pfad, name } (pfad)}
-			<a href={pfad} aria-current={aktiv?.pfad === pfad ? 'page' : undefined}>
+			<a
+				href={pfad}
+				aria-current={aktiv?.pfad === pfad ? 'page' : undefined}
+				onclick={(ereignis) => wechsle(ereignis, pfad)}
+			>
 				<span>
 					{name}
 					{#if pfad === '/aufgaben' && data.ueberfaellig}

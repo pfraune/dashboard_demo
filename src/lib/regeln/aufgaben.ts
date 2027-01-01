@@ -1,19 +1,25 @@
 import { tageSpaeter, type Tag } from './datum';
 
-interface Zustand {
+export interface Aufgabe {
+	id: number;
+	titel: string;
 	faelligAm: Tag | null;
 	/** Tag des Abhakens, leer bei offenen Aufgaben */
 	erledigtAm: Tag | null;
 }
 
-export const istUeberfaellig = ({ faelligAm, erledigtAm }: Zustand, heute: Tag): boolean =>
+/** Was die Regeln von einer Aufgabe wissen müssen */
+type Zeitangaben = Pick<Aufgabe, 'faelligAm' | 'erledigtAm'>;
+
+export const istUeberfaellig = ({ faelligAm, erledigtAm }: Zeitangaben, heute: Tag): boolean =>
 	erledigtAm === null && faelligAm !== null && faelligAm < heute;
 
-/** Abgehaktes lässt sich bis Mitternacht wieder öffnen. */
-export const laesstSichOeffnen = (erledigtAm: Tag, heute: Tag): boolean => erledigtAm === heute;
+/** Abgehaktes ist bis Mitternacht zu sehen und lässt sich so lange wieder öffnen. */
+export const laesstSichOeffnen = (erledigtAm: Tag | null, heute: Tag): boolean =>
+	erledigtAm === heute;
 
 /** Verteilt Aufgaben auf die Abschnitte der Oberfläche, offene jeweils mit der ältesten Fälligkeit zuerst. */
-export function ordneAufgaben<A extends Zustand>(aufgaben: A[], heute: Tag) {
+export function ordneAufgaben<A extends Zeitangaben>(aufgaben: A[], heute: Tag) {
 	const offen = aufgaben.filter((aufgabe) => aufgabe.erledigtAm === null);
 	const mitDatum = offen
 		.filter((aufgabe): aufgabe is A & { faelligAm: Tag } => aufgabe.faelligAm !== null)
@@ -26,6 +32,6 @@ export function ordneAufgaben<A extends Zustand>(aufgaben: A[], heute: Tag) {
 		morgen: mitDatum.filter((aufgabe) => aufgabe.faelligAm === morgen),
 		mitDatum,
 		ohneDatum: offen.filter((aufgabe) => aufgabe.faelligAm === null),
-		erledigt: aufgaben.filter((aufgabe) => aufgabe.erledigtAm === heute)
+		erledigt: aufgaben.filter((aufgabe) => laesstSichOeffnen(aufgabe.erledigtAm, heute))
 	};
 }

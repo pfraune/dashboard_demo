@@ -7,7 +7,9 @@
 
 <div class="anker">
 	<div class="meldungen" role="status">
-		{#if stand.fehler}<div class="meldung"><p>{stand.fehler}</p></div>{/if}
+		{#each stand.fehler as text (text)}
+			<div class="meldung"><p>{text}</p></div>
+		{/each}
 		{#if stand.hinweis}
 			{const { text, rueckgaengig } = $derived(stand.hinweis)}
 			<div class="meldung">

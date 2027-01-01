@@ -23,13 +23,13 @@
 		}
 		eingabe?.focus();
 		if (!titel.trim()) {
-			stand.zeigeFehler('Bitte einen Titel eingeben');
+			stand.zeigeHinweis({ text: 'Bitte einen Titel eingeben' });
 			return formular.cancel();
 		}
 
 		sendet = true;
 		const gesendet = titel;
-		return stand.sende(formular, {
+		return stand.sende(formular, 'neueAufgabe', {
 			gespeichert: () => {
 				sendet = false;
 				if (titel === gesendet) titel = '';

@@ -1,15 +1,9 @@
-import { laesstSichOeffnen } from '#lib/regeln/aufgaben.ts';
+import { laesstSichOeffnen, type Aufgabe } from '#lib/regeln/aufgaben.ts';
 import { tagInBerlin, tageSpaeter, type Tag } from '#lib/regeln/datum.ts';
 import { datenbank } from './datenbank.ts';
 import { heute, jetzt } from './uhr.ts';
 
-export interface Aufgabe {
-	id: number;
-	titel: string;
-	faelligAm: Tag | null;
-	/** Tag des Abhakens, leer bei offenen Aufgaben */
-	erledigtAm: Tag | null;
-}
+type Zeile = Omit<Aufgabe, 'erledigtAm'> & { erledigtUm: string | null };
 
 const tagDesAbhakens = (zeitpunkt: string | null): Tag | null =>
 	zeitpunkt === null ? null : tagInBerlin(new Date(zeitpunkt));
@@ -19,12 +13,12 @@ export function aktuelleAufgaben(): Aufgabe[] {
 	// Gespeichert ist UTC, der deutsche Tag beginnt dort schon am Vortag.
 	const vortag = tageSpaeter(heute(), -1);
 	return datenbank()
-		.prepare<[Tag], Aufgabe>(
-			`SELECT id, titel, faellig_am AS faelligAm, erledigt_am AS erledigtAm FROM aufgabe
+		.prepare<[Tag], Zeile>(
+			`SELECT id, titel, faellig_am AS faelligAm, erledigt_am AS erledigtUm FROM aufgabe
 			WHERE erledigt_am IS NULL OR erledigt_am >= ? ORDER BY id`
 		)
 		.all(vortag)
-		.map((aufgabe) => ({ ...aufgabe, erledigtAm: tagDesAbhakens(aufgabe.erledigtAm) }));
+		.map(({ erledigtUm, ...aufgabe }) => ({ ...aufgabe, erledigtAm: tagDesAbhakens(erledigtUm) }));
 }
 
 export function speichereAufgabe(titel: string, faelligAm: Tag | null) {

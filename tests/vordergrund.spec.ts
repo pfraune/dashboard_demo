@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './anwendung';
-import { abschnitt, legeAn, reiter } from './bedienung';
+import { abschnitt, kaestchen, legeAn, reiter } from './bedienung';
 
 /** Stellt nach, dass das Dashboard in den Hintergrund geht oder wieder nach vorn kommt. */
 const stelleSichtbarkeit = (page: Page, zustand: 'hidden' | 'visible') =>
@@ -49,4 +49,21 @@ test('Ohne Verbindung bleiben Seite und Eingaben stehen, danach erscheint der ak
 	await page.clock.fastForward(6_000);
 	await expect(page.getByRole('heading', { name: 'Heute, 2. Januar' })).toBeVisible();
 	await expect(page.getByLabel('Neue Aufgabe')).toHaveValue('Geschenk für');
+});
+
+test('Bleibt das Dashboard über Mitternacht offen, zeigt es danach den neuen Tag', async ({
+	page,
+	anwendung
+}) => {
+	await anwendung.stelleUhr('2027-01-01T23:59:30+01:00');
+	await page.clock.install({ time: '2027-01-01T23:59:30+01:00' });
+	await page.goto('/');
+	await legeAn(page, 'Zahnarzt anrufen');
+	await kaestchen(page, 'Zahnarzt anrufen').click();
+	await expect(abschnitt(page, 'Erledigt')).toBeVisible();
+
+	await anwendung.stelleUhr('2027-01-02T00:00:30+01:00');
+	await page.clock.fastForward(61_000);
+	await expect(page.getByRole('heading', { name: 'Heute, 2. Januar' })).toBeVisible();
+	await expect(abschnitt(page, 'Erledigt')).toBeHidden();
 });

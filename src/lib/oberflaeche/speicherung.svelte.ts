@@ -16,6 +16,14 @@ interface Hinweis {
 	rueckgaengig?: number;
 }
 
+interface Fehler {
+	text: string;
+	seit: number;
+}
+
+/** Was gespeichert wird: eine neue Aufgabe oder das Kästchen der Aufgabe mit dieser Kennung */
+type Gegenstand = 'neueAufgabe' | number;
+
 interface Haken {
 	erledigt: boolean;
 	gespeichert: boolean;
@@ -40,8 +48,8 @@ async function istErreichbar(): Promise<boolean> {
 
 /** Speichern, Meldungen und Aktualisieren, gemeinsam für alle Reiter. */
 export class Speicherung {
-	/** Bleibt stehen, bis der nächste Versuch beginnt. */
-	fehler = $state<string>();
+	/** Bleiben stehen, bis derselbe Gegenstand erneut gespeichert wird oder später etwas anderes. */
+	#fehler = new SvelteMap<Gegenstand, Fehler>();
 	/** Verschwindet von selbst. */
 	hinweis = $state<Hinweis>();
 	/** Angetippte Kästchen, bis der neue Stand geladen ist. */
@@ -51,7 +59,12 @@ export class Speicherung {
 	#lauf = 0;
 
 	constructor(fehler?: string) {
-		this.fehler = fehler;
+		if (fehler) this.#fehler.set('neueAufgabe', { text: fehler, seit: Date.now() });
+	}
+
+	/** Jeder Text nur einmal, auch wenn mehreres gescheitert ist. */
+	get fehler(): string[] {
+		return [...new Set([...this.#fehler.values()].map(({ text }) => text))];
 	}
 
 	zeigeHinweis(hinweis: Hinweis) {
@@ -60,24 +73,32 @@ export class Speicherung {
 		this.#ausblenden = setTimeout(() => (this.hinweis = undefined), HINWEIS_DAUER);
 	}
 
-	zeigeFehler(text: string) {
+	#zeigeFehler(gegenstand: Gegenstand, text: string) {
 		// „Rückgängig“ für eine andere Aufgabe bleibt daneben stehen.
 		if (this.hinweis?.rueckgaengig === undefined) this.hinweis = undefined;
-		this.fehler = text;
+		this.#fehler.set(gegenstand, { text, seit: Date.now() });
+	}
+
+	/** Ein eben erst erschienener Fehler soll nicht ungesehen verschwinden, nur weil schon das Nächste angetippt ist. */
+	#raeumeFehlerAuf(gegenstand: Gegenstand) {
+		for (const [anderer, { seit }] of [...this.#fehler]) {
+			if (anderer === gegenstand || Date.now() - seit >= HINWEIS_DAUER) this.#fehler.delete(anderer);
+		}
 	}
 
 	/** Gemeinsamer Ablauf nach dem Abschicken eines Formulars, Rückgabewert für `enhance`. */
 	sende(
 		{ controller }: Formular,
+		gegenstand: Gegenstand,
 		{ gespeichert, gescheitert }: { gespeichert: () => void; gescheitert: () => void }
 	): Awaited<ReturnType<SubmitFunction>> {
-		this.fehler = undefined;
+		this.#raeumeFehlerAuf(gegenstand);
 		this.hinweis = undefined;
 		// Nach einem Abbruch ruft SvelteKit die Funktion unten nicht mehr auf.
 		const abbruch = setTimeout(() => {
 			controller.abort();
 			gescheitert();
-			this.zeigeFehler(NICHT_GESPEICHERT);
+			this.#zeigeFehler(gegenstand, NICHT_GESPEICHERT);
 		}, HOECHSTENS_WARTEN);
 
 		return async ({ result }) => {
@@ -89,7 +110,7 @@ export class Speicherung {
 			} else {
 				gescheitert();
 				const grund = result.type === 'failure' ? result.data?.meldung : undefined;
-				this.zeigeFehler(grund ?? NICHT_GESPEICHERT);
+				this.#zeigeFehler(gegenstand, grund ?? NICHT_GESPEICHERT);
 				// Eine Ablehnung heißt meist, dass die Seite veraltet ist.
 				if (result.type !== 'failure') return;
 			}
@@ -103,21 +124,25 @@ export class Speicherung {
 	}
 
 	hake(formular: Formular, id: number, erledigt: boolean): ReturnType<SubmitFunction> {
-		if (this.#haken.get(id)?.gespeichert === false) {
+		const vorher = this.#haken.get(id);
+		if (vorher?.gespeichert === false) {
 			this.zeigeHinweis({ text: 'Wird noch gespeichert' });
 			return formular.cancel();
 		}
 		const haken: Haken = { erledigt, gespeichert: false };
 		this.#haken.set(id, haken);
 
-		return this.sende(formular, {
+		return this.sende(formular, id, {
 			gespeichert: () => {
 				haken.gespeichert = true;
 				this.zeigeHinweis(
 					erledigt ? { text: 'Erledigt', rueckgaengig: id } : { text: 'Wieder offen' }
 				);
 			},
-			gescheitert: () => this.#haken.delete(id)
+			gescheitert: () => {
+				if (vorher) this.#haken.set(id, vorher);
+				else this.#haken.delete(id);
+			}
 		});
 	}
 
@@ -136,8 +161,11 @@ export class Speicherung {
 			return;
 		}
 
+		const pfad = location.pathname;
 		await refreshAll();
 		if (lauf !== this.#lauf) return;
+		// Bei einem Reiterwechsel währenddessen verwirft SvelteKit das Ergebnis.
+		if (location.pathname !== pfad) return this.aktualisiere();
 		for (const [id, haken] of gespeichert) {
 			if (this.#haken.get(id) === haken) this.#haken.delete(id);
 		}

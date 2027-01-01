@@ -211,6 +211,59 @@ test('Ein gleichzeitiger Erfolg verdeckt ein gescheitertes Speichern nicht', asy
 	await expect(kaestchen(page, 'Brot kaufen')).toBeChecked();
 });
 
+test('Scheitert „Rückgängig“ vor dem Aktualisieren, bleibt das Kästchen abgehakt', async ({ page }) => {
+	await page.goto('/');
+	await legeAn(page, 'Zahnarzt anrufen');
+	await expect(kaestchen(page, 'Zahnarzt anrufen')).toBeVisible();
+	// Nur das Abhaken kommt noch durch, die Seite lädt den neuen Stand nicht mehr.
+	await page.route('**/*', (route) =>
+		route.request().url().includes('abhaken') ? route.continue() : route.abort()
+	);
+	await kaestchen(page, 'Zahnarzt anrufen').click();
+	await page.getByRole('button', { name: 'Rückgängig' }).click();
+
+	await expect(page.getByRole('status')).toHaveText('Nicht gespeichert, erneut versuchen');
+	await expect(kaestchen(page, 'Zahnarzt anrufen')).toBeChecked();
+});
+
+test('Ein gescheitertes Speichern bleibt sichtbar, wenn gleich danach etwas anderes gelingt', async ({
+	page
+}) => {
+	await page.goto('/');
+	await legeAn(page, 'Zahnarzt anrufen');
+	await legeAn(page, 'Brot kaufen');
+	await page.route('**/*abhaken*', (route) => route.abort(), { times: 1 });
+	await kaestchen(page, 'Zahnarzt anrufen').click();
+	await expect(page.getByRole('status')).toHaveText('Nicht gespeichert, erneut versuchen');
+
+	await kaestchen(page, 'Brot kaufen').click();
+	await expect(page.getByRole('button', { name: 'Rückgängig' })).toBeVisible();
+	await expect(page.getByRole('status')).toContainText('Nicht gespeichert, erneut versuchen');
+
+	await kaestchen(page, 'Zahnarzt anrufen').click();
+	await expect(abschnitt(page, 'Erledigt').getByRole('listitem')).toHaveCount(2);
+	await expect(page.getByRole('status')).not.toContainText('Nicht gespeichert');
+});
+
+test('Ein Reiterwechsel ohne Verbindung lässt Hinweis und Eingabe stehen', async ({ page }) => {
+	await page.goto('/');
+	await legeAn(page, 'Zahnarzt anrufen');
+	await expect(kaestchen(page, 'Zahnarzt anrufen')).toBeVisible();
+	await page.getByLabel('Neue Aufgabe').fill('Geschenk für');
+	await page.route('**/*', (route) => route.abort());
+	await kaestchen(page, 'Zahnarzt anrufen').click();
+	await expect(page.getByRole('status')).toHaveText('Nicht gespeichert, erneut versuchen');
+
+	await reiter(page, 'Haushalt').click();
+	await expect(page.getByRole('status')).toContainText('Nicht geladen, erneut versuchen');
+	await expect(page.getByRole('status')).toContainText('Nicht gespeichert, erneut versuchen');
+	await expect(page.getByLabel('Neue Aufgabe')).toHaveValue('Geschenk für');
+
+	await page.unroute('**/*');
+	await reiter(page, 'Haushalt').click();
+	await expect(page.getByRole('heading', { name: 'Haushalt' })).toBeVisible();
+});
+
 test.describe('Ohne JavaScript', () => {
 	test.use({ javaScriptEnabled: false });
 
