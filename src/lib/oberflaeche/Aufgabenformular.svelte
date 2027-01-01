@@ -1,6 +1,6 @@
 <script lang="ts" module>
 	import { createContext } from 'svelte';
-	import { TITEL_FEHLT, type Aufgabe } from '#lib/regeln/aufgaben.ts';
+	import { TITEL_FEHLT, type Angaben, type Aufgabe } from '#lib/regeln/aufgaben.ts';
 
 	/** Öffnet das Formular für eine Aufgabe. Es liegt im Rahmen, damit es jedes Neuladen der Listen übersteht. */
 	export const [formularOeffner, setzeFormularOeffner] = createContext<(aufgabe: Aufgabe) => void>();
@@ -28,9 +28,10 @@
 	let titel = $state(vorher.titel);
 	let faellig = $state(vorher.faelligAm ?? '');
 	let notiz = $state(vorher.notiz ?? '');
-	let sendet = false;
-	let gefragt = $state(false);
-	let gesperrt = $state(false);
+	let sendet = $state(false);
+	let gescheitert = false;
+	let loeschenGefragt = $state(false);
+	let loeschenGesperrt = $state(false);
 	let dialog: HTMLDialogElement;
 	let kopf: HTMLHeadingElement;
 	let titelfeld: HTMLInputElement;
@@ -48,15 +49,24 @@
 		return sendet;
 	}
 
-	function sende(formular: Parameters<SubmitFunction>[0], erfolg: string, fehlertext?: string) {
+	function sende(
+		formular: Parameters<SubmitFunction>[0],
+		aenderung: Angaben | 'geloescht',
+		erfolg: string,
+		fehlertext?: string
+	) {
 		sendet = true;
 		return stand.sende(formular, 'formular', {
 			gespeichert: () => {
 				sendet = false;
+				stand.merkeAenderung(id, aenderung);
 				dialog.close();
 				stand.zeigeHinweis({ text: erfolg });
 			},
-			gescheitert: () => (sendet = false),
+			gescheitert: () => {
+				sendet = false;
+				gescheitert = true;
+			},
 			fehlertext
 		});
 	}
@@ -68,23 +78,31 @@
 			titelfeld.focus();
 			return formular.cancel();
 		}
-		return sende(formular, 'Gespeichert');
+		const angaben = {
+			titel: titel.trim(),
+			faelligAm: faellig || null,
+			notiz: notiz.trim() || null
+		};
+		return sende(formular, angaben, 'Gespeichert');
 	};
 
 	const loesche: SubmitFunction = (formular) => {
-		if (gesperrt || wirdGesendet()) return formular.cancel();
-		if (!gefragt) {
-			gefragt = true;
+		if (loeschenGesperrt || wirdGesendet()) return formular.cancel();
+		if (!loeschenGefragt) {
+			loeschenGefragt = true;
 			// Ein Doppeltipp soll die Rückfrage nicht gleich mit beantworten.
-			gesperrt = true;
-			setTimeout(() => (gesperrt = false), 500);
+			loeschenGesperrt = true;
+			setTimeout(() => (loeschenGesperrt = false), 500);
 			return formular.cancel();
 		}
-		return sende(formular, 'Gelöscht', 'Nicht gelöscht, erneut versuchen');
+		return sende(formular, 'geloescht', 'Gelöscht', 'Nicht gelöscht, erneut versuchen');
 	};
 
 	function brichAb() {
-		if (!wirdGesendet()) dialog.close();
+		if (wirdGesendet()) return;
+		dialog.close();
+		// Vielleicht ging nur die Antwort verloren und es ist doch gespeichert.
+		if (gescheitert) stand.aktualisiere();
 	}
 </script>
 
@@ -96,6 +114,8 @@
 		brichAb();
 	}}
 	onclose={() => {
+		// Manche Browser schließen nach wiederholtem Zurück trotzdem, ein Fehler bliebe dann ungesehen.
+		if (sendet) return dialog.showModal();
 		stand.vergissFormularfehler();
 		geschlossen();
 	}}
@@ -114,6 +134,7 @@
 			id="{kennung}-titel"
 			name="titel"
 			autocomplete="off"
+			readonly={sendet}
 			bind:value={titel}
 			bind:this={titelfeld}
 		/>
@@ -121,7 +142,13 @@
 		<label for="{kennung}-faellig">Fällig</label>
 		<div class="schnellwahl">
 			{#each schnellwahl as { name, tag } (name)}
-				<button type="button" aria-pressed={faellig === tag} onclick={() => (faellig = tag)}>
+				<button
+					type="button"
+					aria-pressed={faellig === tag}
+					onclick={() => {
+						if (!wirdGesendet()) faellig = tag;
+					}}
+				>
 					{name}
 				</button>
 			{/each}
@@ -131,19 +158,26 @@
 			name="faellig"
 			type="date"
 			max="9999-12-31"
+			readonly={sendet}
 			bind:value={faellig}
 		/>
 
 		<label for="{kennung}-notiz">Notiz (freiwillig)</label>
-		<input id="{kennung}-notiz" name="notiz" autocomplete="off" bind:value={notiz} />
+		<input
+			id="{kennung}-notiz"
+			name="notiz"
+			autocomplete="off"
+			readonly={sendet}
+			bind:value={notiz}
+		/>
 
 		{#if stand.formularfehler}
 			<p role="alert">{stand.formularfehler}</p>
 		{/if}
 		<div class="knoepfe">
 			<!-- Gehört zum eigenen Formular unten, damit die Eingabetaste nie löscht. -->
-			<button class="loeschen" form="{kennung}-loeschen" aria-disabled={gesperrt}>
-				{gefragt ? 'Wirklich löschen?' : 'Löschen'}
+			<button class="loeschen" form="{kennung}-loeschen" aria-disabled={loeschenGesperrt}>
+				{loeschenGefragt ? 'Wirklich löschen?' : 'Löschen'}
 			</button>
 			<button type="button" onclick={brichAb}>Abbrechen</button>
 			<button class="speichern">Speichern</button>

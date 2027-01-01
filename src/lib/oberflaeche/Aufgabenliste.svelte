@@ -16,10 +16,11 @@
 		leer?: string;
 	}
 
-	let { titel, aufgaben, heute, datumZeigen = false, leer }: Props = $props();
+	let { titel, aufgaben: geladen, heute, datumZeigen = false, leer }: Props = $props();
 	const kennung = $props.id();
 	const stand = speicherung();
 	const oeffneFormular = formularOeffner();
+	const aufgaben = $derived(stand.mitAenderungen(geladen));
 </script>
 
 {#if aufgaben.length || leer}

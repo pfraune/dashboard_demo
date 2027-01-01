@@ -1,5 +1,5 @@
 import { expect, test } from './anwendung';
-import { abschnitt, legeAn, oeffneFormular, reiter } from './bedienung';
+import { abschnitt, kaestchen, legeAn, oeffneFormular, reiter } from './bedienung';
 
 test('Ein Tipp auf den Text öffnet das Formular, dort lassen sich Titel, Datum und Notiz ändern', async ({
 	page
@@ -175,11 +175,21 @@ test('Während des Speicherns bleibt das Formular offen, auch beim Tipp auf Abbr
 	}
 	await page.keyboard.press('Escape');
 	await expect(formular).toBeVisible();
+	// Manche Browser schließen nach wiederholtem Zurück trotzdem.
+	await formular.evaluate((dialog: HTMLDialogElement) => dialog.close());
+	await expect(formular).toBeVisible();
+	// Was jetzt noch getippt würde, wäre nicht mitgespeichert.
+	await expect(formular.getByLabel('Titel')).not.toBeEditable();
+	await expect(formular.getByLabel('Fällig')).not.toBeEditable();
+	await expect(formular.getByLabel('Notiz')).not.toBeEditable();
+	await formular.getByRole('button', { name: 'Ohne Datum' }).click();
+	await expect(formular.getByLabel('Fällig')).toHaveValue('2027-01-01');
 	expect(anfragen).toBe(1);
 
 	await page.clock.fastForward(20_000);
 	await expect(formular.getByRole('alert')).toHaveText('Nicht gespeichert, erneut versuchen');
 	await expect(formular.getByLabel('Titel')).toHaveValue('Zahnarzt fragen');
+	await expect(formular.getByLabel('Titel')).toBeEditable();
 	await formular.getByRole('button', { name: 'Abbrechen' }).click();
 	await expect(formular).toBeHidden();
 });
@@ -259,4 +269,92 @@ test('Ist die Aufgabe anderswo schon gelöscht, bleiben die Eingaben stehen und 
 	await expect(formular.getByRole('alert')).toHaveText('Diese Aufgabe gibt es nicht mehr');
 	await expect(page.getByRole('listitem')).toHaveCount(0);
 	await expect(formular.getByLabel('Notiz')).toHaveValue('Kontrolltermin');
+});
+
+test('Gespeichertes und Gelöschtes gilt sofort, auch wenn das Nachladen scheitert', async ({ page }) => {
+	await page.goto('/');
+	await legeAn(page, 'Zahnarzt anrufen');
+	await legeAn(page, 'Brot kaufen');
+	await expect(page.getByRole('listitem')).toHaveCount(2);
+	// Nur Ändern und Löschen kommen noch durch, die Seite lädt den neuen Stand nicht mehr.
+	await page.route('**/*', (route) =>
+		/aendern|loeschen/.test(route.request().url()) ? route.continue() : route.abort()
+	);
+	const formular = await oeffneFormular(page, 'Zahnarzt anrufen');
+	await formular.getByLabel('Notiz').fill('Kontrolltermin');
+	await formular.getByRole('button', { name: 'Speichern' }).click();
+	await expect(formular).toBeHidden();
+	await oeffneFormular(page, 'Zahnarzt anrufen');
+	await expect(formular.getByLabel('Notiz')).toHaveValue('Kontrolltermin');
+	await formular.getByLabel('Titel').fill('Zahnarzt fragen');
+	await formular.getByRole('button', { name: 'Speichern' }).click();
+	await expect(formular).toBeHidden();
+
+	await oeffneFormular(page, 'Brot kaufen');
+	await formular.getByRole('button', { name: 'Löschen' }).click();
+	await formular.getByRole('button', { name: 'Wirklich löschen?' }).click();
+	await expect(formular).toBeHidden();
+	await expect(page.getByRole('listitem')).toHaveText([/Zahnarzt fragen\s*Kontrolltermin/]);
+
+	await page.unroute('**/*');
+	await page.reload();
+	await expect(page.getByRole('listitem')).toHaveText([/Zahnarzt fragen\s*Kontrolltermin/]);
+});
+
+test('Geht nur die Antwort verloren, zeigt die Liste nach dem Abbrechen, was gespeichert ist', async ({
+	page
+}) => {
+	await page.goto('/');
+	await legeAn(page, 'Zahnarzt anrufen');
+	const formular = await oeffneFormular(page, 'Zahnarzt anrufen');
+	await formular.getByLabel('Titel').fill('Zahnarzt fragen');
+	await page.route('**/*aendern*', async (route) => {
+		await route.fetch();
+		await route.abort();
+	});
+	await formular.getByRole('button', { name: 'Speichern' }).click();
+	await expect(formular.getByRole('alert')).toHaveText('Nicht gespeichert, erneut versuchen');
+	await formular.getByRole('button', { name: 'Abbrechen' }).click();
+	await expect(page.getByRole('listitem')).toHaveText([/Zahnarzt fragen/]);
+});
+
+test('Ein Fehler beim Abhaken bleibt sichtbar, wenn inzwischen ein Formular gespeichert wird', async ({
+	page
+}) => {
+	await page.clock.install();
+	await page.goto('/');
+	await legeAn(page, 'Zahnarzt anrufen');
+	await legeAn(page, 'Brot kaufen');
+	await page.route('**/*abhaken*', (route) => route.abort());
+	await kaestchen(page, 'Zahnarzt anrufen').click();
+	await expect(page.getByRole('status')).toHaveText('Nicht gespeichert, erneut versuchen');
+	const formular = await oeffneFormular(page, 'Brot kaufen');
+	await page.clock.fastForward(6_000);
+	await formular.getByRole('button', { name: 'Speichern' }).click();
+	await expect(formular).toBeHidden();
+	await expect(page.getByRole('status')).toContainText('Gespeichert');
+	await expect(page.getByRole('status')).toContainText('Nicht gespeichert, erneut versuchen');
+});
+
+test('Endgültig Erledigtes lässt sich auf einer gestern geöffneten Seite weder ändern noch löschen', async ({
+	page,
+	anwendung
+}) => {
+	await anwendung.stelleUhr('2027-01-01T23:59:00+01:00');
+	await page.goto('/');
+	await legeAn(page, 'Zahnarzt anrufen');
+	await kaestchen(page, 'Zahnarzt anrufen').click();
+	await expect(abschnitt(page, 'Erledigt')).toBeVisible();
+	const formular = await oeffneFormular(page, 'Zahnarzt anrufen');
+	await formular.getByLabel('Titel').fill('Etwas anderes');
+	await anwendung.stelleUhr('2027-01-02T00:01:00+01:00');
+	await formular.getByRole('button', { name: 'Speichern' }).click();
+	await expect(formular.getByRole('alert')).toHaveText('Diese Aufgabe ist endgültig erledigt');
+	await formular.getByRole('button', { name: 'Löschen' }).click();
+	await formular.getByRole('button', { name: 'Wirklich löschen?' }).click();
+	await expect(formular.getByRole('alert')).toHaveText('Diese Aufgabe ist endgültig erledigt');
+
+	await anwendung.stelleUhr('2027-01-01T23:59:00+01:00');
+	await page.reload();
+	await expect(abschnitt(page, 'Erledigt').getByText('Zahnarzt anrufen')).toBeVisible();
 });

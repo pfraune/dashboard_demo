@@ -1,4 +1,4 @@
-import { laesstSichOeffnen, type Aufgabe } from '#lib/regeln/aufgaben.ts';
+import { laesstSichOeffnen, type Angaben, type Aufgabe } from '#lib/regeln/aufgaben.ts';
 import { tagInBerlin, tageSpaeter, type Tag } from '#lib/regeln/datum.ts';
 import { datenbank } from './datenbank.ts';
 import { heute, jetzt } from './uhr.ts';
@@ -26,12 +26,7 @@ export function speichereAufgabe(titel: string, faelligAm: Tag | null) {
 }
 
 /** Liefert `false`, wenn es die Aufgabe nicht mehr gibt. */
-export function aendereAufgabe({
-	id,
-	titel,
-	faelligAm,
-	notiz
-}: Omit<Aufgabe, 'erledigtAm'>): boolean {
+export function aendereAufgabe(id: number, { titel, faelligAm, notiz }: Angaben): boolean {
 	const { changes } = datenbank()
 		.prepare('UPDATE aufgabe SET titel = ?, faellig_am = ?, notiz = ? WHERE id = ?')
 		.run(titel, faelligAm, notiz, id);
@@ -50,17 +45,20 @@ export function hakeAufgabeAb(id: number) {
 		.run(jetzt().toISOString(), id);
 }
 
-/** Liefert `false`, wenn die Aufgabe an einem früheren Tag abgehakt wurde und deshalb erledigt bleibt. */
-export function oeffneAufgabe(id: number): boolean {
-	const db = datenbank();
+/** An einem früheren Tag abgehakt. Solche Aufgaben bleiben unverändert gespeichert. */
+export function istEndgueltigErledigt(id: number): boolean {
 	const erledigtAm = tagDesAbhakens(
-		db
+		datenbank()
 			.prepare<[number], string | null>('SELECT erledigt_am FROM aufgabe WHERE id = ?')
 			.pluck()
 			.get(id) ?? null
 	);
-	if (erledigtAm === null) return true;
-	if (!laesstSichOeffnen(erledigtAm, heute())) return false;
-	db.prepare('UPDATE aufgabe SET erledigt_am = NULL WHERE id = ?').run(id);
+	return erledigtAm !== null && !laesstSichOeffnen(erledigtAm, heute());
+}
+
+/** Liefert `false`, wenn die Aufgabe an einem früheren Tag abgehakt wurde und deshalb erledigt bleibt. */
+export function oeffneAufgabe(id: number): boolean {
+	if (istEndgueltigErledigt(id)) return false;
+	datenbank().prepare('UPDATE aufgabe SET erledigt_am = NULL WHERE id = ?').run(id);
 	return true;
 }

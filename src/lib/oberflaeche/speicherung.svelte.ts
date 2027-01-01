@@ -2,6 +2,7 @@ import type { SubmitFunction } from '$app/forms';
 import { refreshAll } from '$app/navigation';
 import { createContext } from 'svelte';
 import { SvelteMap } from 'svelte/reactivity';
+import type { Angaben, Aufgabe } from '#lib/regeln/aufgaben.ts';
 
 const NICHT_GESPEICHERT = 'Nicht gespeichert, erneut versuchen';
 const HOECHSTENS_WARTEN = 15_000;
@@ -54,6 +55,8 @@ export class Speicherung {
 	hinweis = $state<Hinweis>();
 	/** Angetippte Kästchen, bis der neue Stand geladen ist. */
 	#haken = new SvelteMap<number, Haken>();
+	/** Im Formular Gespeichertes, bis der neue Stand geladen ist. */
+	#aenderungen = new SvelteMap<number, Angaben | 'geloescht'>();
 	#ausblenden: ReturnType<typeof setTimeout> | undefined;
 	#erneutLaden: ReturnType<typeof setTimeout> | undefined;
 	#lauf = 0;
@@ -96,7 +99,9 @@ export class Speicherung {
 	/** Ein eben erst erschienener Fehler soll nicht ungesehen verschwinden, nur weil schon das Nächste angetippt ist. */
 	#raeumeFehlerAuf(gegenstand: Gegenstand) {
 		for (const [anderer, { seit }] of [...this.#fehler]) {
-			if (anderer === gegenstand || Date.now() - seit >= HINWEIS_DAUER) this.#fehler.delete(anderer);
+			// Das Formular verdeckt die übrigen Meldungen, sie waren also vielleicht nie zu sehen.
+			const gesehen = gegenstand !== 'formular' && Date.now() - seit >= HINWEIS_DAUER;
+			if (anderer === gegenstand || gesehen) this.#fehler.delete(anderer);
 		}
 	}
 
@@ -139,6 +144,18 @@ export class Speicherung {
 		};
 	}
 
+	merkeAenderung(id: number, aenderung: Angaben | 'geloescht') {
+		this.#aenderungen.set(id, aenderung);
+	}
+
+	/** Die geladenen Aufgaben mit allem, was seitdem gespeichert wurde. Sonst öffnet das Formular einen alten Stand. */
+	mitAenderungen(geladen: Aufgabe[]): Aufgabe[] {
+		return geladen.flatMap((aufgabe) => {
+			const aenderung = this.#aenderungen.get(aufgabe.id);
+			return aenderung === 'geloescht' ? [] : [{ ...aufgabe, ...aenderung }];
+		});
+	}
+
 	/** Zeigt das Kästchen sofort so, wie es angetippt wurde. */
 	istErledigt(id: number, geladen: boolean): boolean {
 		return this.#haken.get(id)?.erledigt ?? geladen;
@@ -172,6 +189,7 @@ export class Speicherung {
 		clearTimeout(this.#erneutLaden);
 		const lauf = ++this.#lauf;
 		const gespeichert = [...this.#haken].filter(([, haken]) => haken.gespeichert);
+		const aenderungen = [...this.#aenderungen];
 
 		const erreichbar = await istErreichbar();
 		if (lauf !== this.#lauf) return;
@@ -189,6 +207,9 @@ export class Speicherung {
 		if (location.pathname !== pfad) return this.aktualisiere();
 		for (const [id, haken] of gespeichert) {
 			if (this.#haken.get(id) === haken) this.#haken.delete(id);
+		}
+		for (const [id, aenderung] of aenderungen) {
+			if (this.#aenderungen.get(id) === aenderung) this.#aenderungen.delete(id);
 		}
 	}
 }

@@ -1,7 +1,7 @@
 import { fail, type RequestEvent } from '@sveltejs/kit';
-import { aendere } from './aufgabe-aendern.ts';
+import { aendere, loesche } from './aufgabe-aendern.ts';
 import { legeAufgabeAn } from './aufgabe-anlegen.ts';
-import { hakeAufgabeAb, loescheAufgabe, oeffneAufgabe } from './aufgaben.ts';
+import { hakeAufgabeAb, oeffneAufgabe } from './aufgaben.ts';
 
 const kennung = async (request: Request) => Number((await request.formData()).get('id'));
 
@@ -13,10 +13,6 @@ async function oeffne({ request }: RequestEvent) {
 	if (!oeffneAufgabe(await kennung(request))) {
 		return fail(409, { meldung: 'Lässt sich nur am selben Tag wieder öffnen' });
 	}
-}
-
-async function loesche({ request }: RequestEvent) {
-	loescheAufgabe(await kennung(request));
 }
 
 /** Alle Formularaktionen für Aufgaben, gemeinsam für Heute und Aufgaben. */

@@ -11,6 +11,9 @@ export interface Aufgabe {
 	erledigtAm: Tag | null;
 }
 
+/** Was sich im Formular ändern lässt */
+export type Angaben = Pick<Aufgabe, 'titel' | 'faelligAm' | 'notiz'>;
+
 /** Was die Regeln von einer Aufgabe wissen müssen */
 type Zeitangaben = Pick<Aufgabe, 'faelligAm' | 'erledigtAm'>;
 
