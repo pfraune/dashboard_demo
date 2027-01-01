@@ -7,16 +7,23 @@ Startet das Dashboard zusammen mit Tailscale auf AlmaLinux. Gebraucht werden ein
 Das Repo ist öffentlich. Würde GitHub Actions das Paket selbst anlegen, wäre auch das Image öffentlich. Deshalb entsteht es einmal von Hand, auf einem Rechner mit Docker und `gh`. Die Befehle laufen in Git Bash:
 
 ```sh
-gh auth refresh -s write:packages
+gh auth refresh -h github.com -s write:packages
+gh auth status
+```
+
+Den Code im Browser bestätigen und warten, bis das Terminal den Abschluss meldet. Bei „Token scopes“ muss `write:packages` stehen, erst dann weiter:
+
+```sh
 gh auth token | docker login ghcr.io -u pfraune --password-stdin
-echo 'FROM busybox' | docker build -t ghcr.io/pfraune/dashboard:platzhalter -
+docker pull busybox
+docker tag busybox ghcr.io/pfraune/dashboard:platzhalter
 docker push ghcr.io/pfraune/dashboard:platzhalter
 ```
 
 Dann auf GitHub unter **Profil → Packages → dashboard → Package settings**:
 
 1. Unten bei „Danger Zone“ muss als Sichtbarkeit **Private** stehen.
-2. Unter **Manage Actions access** das Repo `dashboard_demo` hinzufügen und die Rolle **Write** wählen.
+2. Unter **Manage Actions access** das Repo `dashboard_demo` hinzufügen und die Rolle von **Read** auf **Write** umstellen.
 3. Das Paket **nicht** über „Connect repository“ mit dem Repo verbinden. Es könnte dessen Leserechte erben, und die hat bei einem öffentlichen Repo jeder.
 
 Ab jetzt veröffentlicht jeder erfolgreiche Lauf auf `main` ein Image. Ist er schon vorher gescheitert, auf GitHub **Re-run failed jobs** wählen. Die Version, z. B. `42-1`, steht in der Zusammenfassung des Laufs und beim Paket.
@@ -24,10 +31,12 @@ Ab jetzt veröffentlicht jeder erfolgreiche Lauf auf `main` ein Image. Ist er sc
 ## 2. Tailscale vorbereiten
 
 1. Auf <https://login.tailscale.com> mit dem Google-Konto anmelden.
-2. Unter **DNS** MagicDNS und **HTTPS Certificates** einschalten.
-3. Auf dem iPhone die Tailscale-App installieren, mit demselben Konto anmelden und **VPN On Demand** einschalten. Das iPhone darf keinen Tag bekommen, sonst fehlt die Kontoangabe.
+2. Unter **DNS** MagicDNS und **HTTPS Certificates** einschalten. Der Name des Tailnets steht danach in einem öffentlichen Verzeichnis, deshalb vorher prüfen, dass er nichts Persönliches verrät.
+3. Auf dem iPhone die Tailscale-App installieren, mit demselben Konto anmelden und **VPN On Demand** für WLAN und Mobilfunk einschalten. Das iPhone darf keinen Tag bekommen, sonst fehlt die Kontoangabe.
 
 ## 3. Docker installieren
+
+Zeigt `rpm -q docker-ce docker-compose-plugin` beide Pakete an, ist Docker schon da. Dann die Befehle überspringen und nur prüfen, dass `systemctl is-enabled docker` `enabled` ausgibt.
 
 ```sh
 sudo dnf -y install dnf-plugins-core
@@ -40,7 +49,9 @@ Meldet `dnf` einen Konflikt mit `podman` oder `runc`, diese zuerst mit `sudo dnf
 
 `enable` sorgt dafür, dass nach einem Neustart des Servers alles von selbst startet.
 
-SELinux bleibt eingeschaltet, `getenforce` zeigt `Enforcing`. Damit SELinux auch die Container voneinander und vom Server trennt, in `/etc/docker/daemon.json` `{ "selinux-enabled": true }` eintragen und `sudo systemctl restart docker` ausführen. Laufen auf dem Server schon andere Container, vorher prüfen, ob deren Ordner dafür freigegeben sind (`:z` oder `:Z`).
+SELinux bleibt eingeschaltet, `getenforce` zeigt `Enforcing`. Mehr ist nicht nötig.
+
+Auf einem Server nur für das Dashboard kann SELinux zusätzlich die Container voneinander und vom Server trennen. Dafür in `/etc/docker/daemon.json` `{ "selinux-enabled": true }` eintragen und `sudo systemctl restart docker` ausführen. Laufen dort schon andere Container, diese Einstellung weglassen: Ohne Freigabe mit `:z` oder `:Z` kämen sie nicht mehr an ihre Ordner. Erprobt ist die Einrichtung bisher nur ohne sie.
 
 ## 4. Ordner anlegen
 
@@ -77,7 +88,7 @@ Unter <https://github.com/settings/tokens> ein Token (classic) anlegen, das nur 
 docker login ghcr.io -u pfraune
 ```
 
-Als Passwort das Token einfügen.
+Als Passwort das Token einfügen, es bleibt dabei unsichtbar. Docker legt es unverschlüsselt in `/root/.docker/config.json` ab, deshalb nur das Leserecht.
 
 ## 7. Starten
 
@@ -86,14 +97,20 @@ docker compose up -d
 docker compose logs -f tailscale
 ```
 
-Im Protokoll erscheint ein Link `https://login.tailscale.com/a/…`. Ihn öffnen und den Server mit dem eigenen Konto anmelden. Danach in der [Geräteliste](https://login.tailscale.com/admin/machines) beim Server **Disable key expiry** wählen, sonst ist das Dashboard nach einigen Monaten nicht mehr erreichbar.
+Im Protokoll erscheint ein Link `https://login.tailscale.com/a/…`. Ihn öffnen und den Server mit dem eigenen Konto anmelden. Strg+C beendet nur die Anzeige. Danach in der [Geräteliste](https://login.tailscale.com/admin/machines) beim Server **Disable key expiry** wählen, sonst ist das Dashboard nach einigen Monaten nicht mehr erreichbar.
 
 ## 8. Prüfen
 
 1. Auf dem iPhone `https://start.<tailnet>.ts.net` öffnen. Die genaue Adresse steht in der Geräteliste. Der erste Aufruf dauert etwas, weil das Zertifikat erst ausgestellt wird.
 2. In Safari **Teilen → Zum Home-Bildschirm** wählen. Das Dashboard öffnet sich von dort mit eigenem Symbol und ohne Browserleiste.
-3. `docker compose ps` darf in der Spalte `PORTS` nichts anzeigen.
-4. Den Server neu starten. Kurz danach muss das Dashboard ohne weiteres Zutun wieder da sein.
+3. Das WLAN ausschalten. Über Mobilfunk muss sich das Dashboard unter derselben Adresse öffnen.
+4. `docker compose ps` darf in der Spalte `PORTS` nichts anzeigen.
+5. Im WLAN **VPN On Demand** und Tailscale ausschalten. Das Dashboard darf nicht mehr laden. Danach beides wieder einschalten.
+6. Den Server neu starten. Kurz danach muss das Dashboard ohne weiteres Zutun wieder da sein. Andere Container starten nur dann von selbst, wenn dieser Befehl bei ihnen `unless-stopped` oder `always` zeigt:
+
+   ```sh
+   docker inspect $(docker ps -q) --format '{{.Name}}  {{.HostConfig.RestartPolicy.Name}}'
+   ```
 
 ## Wenn etwas nicht klappt
 
