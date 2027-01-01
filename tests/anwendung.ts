@@ -1,7 +1,7 @@
 import { test as basis } from '@playwright/test';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, rename, rm, writeFile } from 'node:fs/promises';
 import { createServer, type AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -27,7 +27,19 @@ export class Anwendung {
 
 	/** Stellt die Uhr der laufenden Anwendung auf einen Zeitpunkt, z. B. `2027-01-01T12:00:00+01:00`. */
 	async stelleUhr(zeitpunkt: string) {
-		await writeFile(join(this.ordner, 'uhr.txt'), zeitpunkt);
+		const datei = join(this.ordner, 'uhr.txt');
+		// Erst daneben schreiben: `writeFile` leert die Datei kurz, und die Anwendung könnte sie gerade dann lesen.
+		await writeFile(`${datei}.neu`, zeitpunkt);
+		const ende = Date.now() + 2_000;
+		while (true) {
+			try {
+				return await rename(`${datei}.neu`, datei);
+			} catch (fehler) {
+				// Windows lehnt das Umbenennen ab, solange die Anwendung die Datei liest.
+				if ((fehler as NodeJS.ErrnoException).code !== 'EPERM' || Date.now() > ende) throw fehler;
+				await new Promise((weiter) => setTimeout(weiter, 5));
+			}
+		}
 	}
 
 	async starte() {
