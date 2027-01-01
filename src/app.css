@@ -8,6 +8,7 @@
 	--card: light-dark(#f5f5fb, #1f1f3d);
 	--main: #2f3bd6;
 	--link: light-dark(#2f3bd6, #aab1ff);
+	--bad: light-dark(#c4161c, #ff8f8a);
 }
 
 *,
@@ -67,7 +68,8 @@ main {
 	flex: 1;
 	overflow-y: auto;
 	overscroll-behavior: contain;
-	padding: 18px 16px 24px;
+	/* Unten Platz, damit sich die letzte Zeile über eine Meldung schieben lässt */
+	padding: 18px 16px 84px;
 }
 
 .leer {

@@ -10,3 +10,6 @@ export async function legeAn(page: Page, titel: string, faellig?: string) {
 	await page.getByRole('button', { name: 'Hinzufügen' }).click();
 	await expect(page.getByLabel('Neue Aufgabe')).toHaveValue('');
 }
+
+export const kaestchen = (page: Page, titel: string) =>
+	page.getByRole('checkbox', { name: titel, exact: true });

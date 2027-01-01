@@ -1,9 +1,9 @@
 <script lang="ts">
 	import Aufgabenliste from '#lib/oberflaeche/Aufgabenliste.svelte';
-	import { datumAus } from '#lib/oberflaeche/datumstext.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
+	const heute = $derived(data.heute);
 </script>
 
 <svelte:head><title>Aufgaben</title></svelte:head>
@@ -12,7 +12,14 @@
 <Aufgabenliste
 	titel="Mit Datum"
 	aufgaben={data.mitDatum}
-	zusatz={(aufgabe) => datumAus(aufgabe.faelligAm, data.heute)}
+	{heute}
+	datumZeigen
 	leer="Keine Aufgaben mit Datum."
 />
-<Aufgabenliste titel="Ohne Datum" aufgaben={data.ohneDatum} leer="Keine Aufgaben ohne Datum." />
+<Aufgabenliste
+	titel="Ohne Datum"
+	aufgaben={data.ohneDatum}
+	{heute}
+	leer="Keine Aufgaben ohne Datum."
+/>
+<Aufgabenliste titel="Erledigt" aufgaben={data.erledigt} {heute} />

@@ -3,9 +3,17 @@
 	import '../app.css';
 	import { page } from '$app/state';
 	import Eingabezeile from '#lib/oberflaeche/Eingabezeile.svelte';
+	import Meldungen from '#lib/oberflaeche/Meldungen.svelte';
+	import { setzeSpeicherung, Speicherung } from '#lib/oberflaeche/speicherung.svelte.ts';
 	import type { LayoutProps } from './$types';
 
-	let { children }: LayoutProps = $props();
+	let { children, data }: LayoutProps = $props();
+
+	const stand = setzeSpeicherung(new Speicherung(page.form?.meldung));
+
+	const nachVorn = () => {
+		if (document.visibilityState === 'visible') stand.aktualisiere();
+	};
 
 	const reiter = [
 		{ pfad: '/', name: 'Heute', eingabezeile: true },
@@ -15,16 +23,28 @@
 	const aktiv = $derived(reiter.find(({ pfad }) => pfad === page.url.pathname));
 </script>
 
+<svelte:document onvisibilitychange={nachVorn} />
+<!-- Safari holt eine verlassene Seite manchmal unverändert aus dem Speicher zurück. -->
+<svelte:window onpageshow={({ persisted }) => persisted && nachVorn()} />
+
 <div class="rahmen">
 	<!-- Jeder Reiter beginnt oben. -->
 	{#key page.url.pathname}
 		<main>{@render children()}</main>
 	{/key}
 	<!-- Immer eingebunden, damit Text und Meldungen den Wechsel zu Haushalt überstehen. -->
+	<Meldungen />
 	<Eingabezeile sichtbar={aktiv?.eingabezeile ?? false} />
 	<nav aria-label="Bereiche">
 		{#each reiter as { pfad, name } (pfad)}
-			<a href={pfad} aria-current={aktiv?.pfad === pfad ? 'page' : undefined}>{name}</a>
+			<a href={pfad} aria-current={aktiv?.pfad === pfad ? 'page' : undefined}>
+				<span>
+					{name}
+					{#if pfad === '/aufgaben' && data.ueberfaellig}
+						<span class="zahl">{data.ueberfaellig}<span class="vorgelesen"> überfällig</span></span>
+					{/if}
+				</span>
+			</a>
 		{/each}
 	</nav>
 </div>
@@ -55,6 +75,26 @@
 		color: var(--soft);
 		font-weight: 600;
 		text-decoration: none;
+	}
+
+	.zahl {
+		position: relative;
+		margin-inline-start: 4px;
+		padding: 1px 7px;
+		border-radius: 9px;
+		background: var(--bad);
+		color: var(--bg);
+		font-size: 13px;
+	}
+
+	/* Unsichtbar, nur für Vorleseprogramme */
+	.vorgelesen {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: pre;
 	}
 
 	a:focus-visible {
