@@ -15,6 +15,10 @@ async function freierPort(): Promise<number> {
 	return port;
 }
 
+/** Das Konto, mit dem die Tests zugreifen. Im Betrieb nennt Tailscale Serve es in derselben Kopfzeile. */
+export const konto = 'ich@example.com';
+export const alsKonto = (name: string) => ({ 'Tailscale-User-Login': name });
+
 /** Die gebaute Anwendung mit eigener Datenbank und stellbarer Uhr. */
 export class Anwendung {
 	#prozess?: ChildProcess;
@@ -42,7 +46,7 @@ export class Anwendung {
 		}
 	}
 
-	async starte() {
+	async starte(umgebung: NodeJS.ProcessEnv = {}) {
 		const prozess = spawn(process.execPath, ['build/index.js'], {
 			env: {
 				...process.env,
@@ -52,7 +56,9 @@ export class Anwendung {
 				// Absichtlich nicht Berlin: Die Anwendung darf sich nicht auf die Zeitzone des Rechners verlassen.
 				TZ: 'America/Los_Angeles',
 				DASHBOARD_DATENBANK: join(this.ordner, 'daten', 'dashboard.db'),
-				DASHBOARD_UHR_DATEI: join(this.ordner, 'uhr.txt')
+				DASHBOARD_UHR_DATEI: join(this.ordner, 'uhr.txt'),
+				DASHBOARD_KONTEN: konto,
+				...umgebung
 			},
 			stdio: ['ignore', 'ignore', 'pipe']
 		});
@@ -154,6 +160,7 @@ export const test = basis.extend<{ anwendung: Anwendung }>({
 		{ auto: true }
 	],
 	baseURL: async ({ anwendung }, use) => use(anwendung.adresse),
+	extraHTTPHeaders: alsKonto(konto),
 	page: async ({ page }, use) => {
 		wartetAufNachladen(page);
 		await use(page);

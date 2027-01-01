@@ -1,0 +1,63 @@
+# Liegt auf dem Server in /opt/dashboard/einstellungen, daneben die Datei .env. Siehe docs/einrichtung.md.
+name: dashboard
+
+# SELinux: Beide Container bekommen dieselbe Kennung, sonst dürfte Tailscale den Socket des Dashboards nicht öffnen.
+x-selinux: &selinux
+  security_opt:
+    - label=level:s0:c417,c802
+
+services:
+  dashboard:
+    <<: *selinux
+    image: ghcr.io/pfraune/dashboard:${DASHBOARD_VERSION:?In der Datei .env fehlt DASHBOARD_VERSION}
+    restart: unless-stopped
+    # Bewusst ohne `ports`: Das Dashboard lauscht nur auf dem Socket.
+    environment:
+      DASHBOARD_KONTEN: ${DASHBOARD_KONTEN:-}
+    volumes:
+      - socket:/run/dashboard
+      # Z gibt den Ordner für SELinux frei. In der langen Schreibweise mit `create_host_path` ginge das still verloren.
+      - ../daten:/daten:Z
+
+  tailscale:
+    <<: *selinux
+    image: tailscale/tailscale:stable
+    restart: unless-stopped
+    depends_on:
+      - dashboard
+    environment:
+      TS_HOSTNAME: ${DASHBOARD_GERAETENAME:-start}
+      TS_STATE_DIR: /zugangsdaten
+      TS_USERSPACE: 'true'
+      # Nur einmal anmelden. Danach genügt der gespeicherte Zustand.
+      TS_AUTH_ONCE: 'true'
+      # So lange gilt der Link zum Anmelden, danach startet der Container neu und zeigt einen neuen.
+      TS_BOOT_TIMEOUT: 10m
+      TS_SERVE_CONFIG: /serve/serve.json
+    configs:
+      - source: serve
+        target: /serve/serve.json
+    volumes:
+      - type: volume
+        source: socket
+        target: /run/dashboard
+        read_only: true
+        volume:
+          nocopy: true
+      - ../zugangsdaten/tailscale:/zugangsdaten:Z
+
+volumes:
+  socket:
+
+configs:
+  serve:
+    # Tailscale setzt für TS_CERT_DOMAIN die eigene Adresse ein.
+    content: |
+      {
+        "TCP": { "443": { "HTTPS": true } },
+        "Web": {
+          "$${TS_CERT_DOMAIN}:443": {
+            "Handlers": { "/": { "Proxy": "unix:/run/dashboard/dashboard.sock" } }
+          }
+        }
+      }
