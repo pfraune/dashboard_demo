@@ -3,13 +3,13 @@
 	import '../app.css';
 	import { goto, preloadData } from '$app/navigation';
 	import { page } from '$app/state';
-	import Aufgabenformular, {
-		setzeFormularOeffner
-	} from '#lib/oberflaeche/Aufgabenformular.svelte';
+	import Aufgabenformular from '#lib/oberflaeche/Aufgabenformular.svelte';
 	import Eingabezeile from '#lib/oberflaeche/Eingabezeile.svelte';
+	import { setzeFormularOeffner, type Formularinhalt } from '#lib/oberflaeche/formular.ts';
+	import Hausarbeitsformular from '#lib/oberflaeche/Hausarbeitsformular.svelte';
 	import Meldungen from '#lib/oberflaeche/Meldungen.svelte';
+	import NeueHausarbeit from '#lib/oberflaeche/NeueHausarbeit.svelte';
 	import { setzeSpeicherung, Speicherung } from '#lib/oberflaeche/speicherung.svelte.ts';
-	import type { Aufgabe } from '#lib/regeln/aufgaben.ts';
 	import { tagInBerlin } from '#lib/regeln/datum.ts';
 	import type { LayoutProps } from './$types';
 
@@ -17,8 +17,9 @@
 
 	const stand = setzeSpeicherung(new Speicherung(page.form?.meldung));
 
-	let geoeffnet = $state.raw<Aufgabe>();
-	setzeFormularOeffner((aufgabe) => (geoeffnet = aufgabe));
+	let geoeffnet = $state.raw<Formularinhalt>();
+	setzeFormularOeffner((inhalt) => (geoeffnet = inhalt));
+	const schliesse = () => (geoeffnet = undefined);
 
 	const nachVorn = () => {
 		if (document.visibilityState === 'visible') stand.aktualisiere();
@@ -81,6 +82,9 @@
 	<!-- Immer eingebunden, damit Text und Meldungen den Wechsel zu Haushalt überstehen. -->
 	<Meldungen />
 	<Eingabezeile sichtbar={aktiv?.eingabezeile ?? false} />
+	{#if aktiv?.pfad === '/haushalt'}
+		<NeueHausarbeit />
+	{/if}
 	<nav aria-label="Bereiche">
 		{#each reiter as { pfad, name } (pfad)}
 			<a
@@ -98,12 +102,12 @@
 		{/each}
 	</nav>
 </div>
-{#if geoeffnet}
-	<Aufgabenformular
-		aufgabe={geoeffnet}
-		heute={data.heute}
-		geschlossen={() => (geoeffnet = undefined)}
-	/>
+{#if geoeffnet === 'neueHausarbeit'}
+	<Hausarbeitsformular heute={data.heute} geschlossen={schliesse} />
+{:else if geoeffnet?.art === 'hausarbeit'}
+	<Hausarbeitsformular hausarbeit={geoeffnet} heute={data.heute} geschlossen={schliesse} />
+{:else if geoeffnet}
+	<Aufgabenformular aufgabe={geoeffnet} heute={data.heute} geschlossen={schliesse} />
 {/if}
 
 <style>

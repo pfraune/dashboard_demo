@@ -9,6 +9,8 @@
 	--main: #2f3bd6;
 	--link: light-dark(#2f3bd6, #aab1ff);
 	--bad: light-dark(#c4161c, #ff8f8a);
+	--haushalt: light-dark(#ffe28a, #5c4700);
+	--haushalt-ink: light-dark(#4a3600, #ffe9a8);
 }
 
 *,

@@ -3,7 +3,7 @@ import { tagInBerlin, tageSpaeter, type Tag } from '#lib/regeln/datum.ts';
 import { datenbank } from './datenbank.ts';
 import { heute, jetzt } from './uhr.ts';
 
-type Zeile = Omit<Aufgabe, 'erledigtAm'> & { erledigtUm: string | null };
+type Zeile = Omit<Aufgabe, 'art' | 'erledigtAm'> & { erledigtUm: string | null };
 
 const tagDesAbhakens = (zeitpunkt: string | null): Tag | null =>
 	zeitpunkt === null ? null : tagInBerlin(new Date(zeitpunkt));
@@ -18,7 +18,11 @@ export function aktuelleAufgaben(): Aufgabe[] {
 			WHERE erledigt_am IS NULL OR erledigt_am >= ? ORDER BY id`
 		)
 		.all(vortag)
-		.map(({ erledigtUm, ...aufgabe }) => ({ ...aufgabe, erledigtAm: tagDesAbhakens(erledigtUm) }));
+		.map(({ erledigtUm, ...aufgabe }) => ({
+			art: 'aufgabe',
+			...aufgabe,
+			erledigtAm: tagDesAbhakens(erledigtUm)
+		}));
 }
 
 export function speichereAufgabe(titel: string, faelligAm: Tag | null) {

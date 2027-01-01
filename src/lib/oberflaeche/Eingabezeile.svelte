@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { enhance, type SubmitFunction } from '$app/forms';
-	import { TITEL_FEHLT } from '#lib/regeln/aufgaben.ts';
+	import { TITEL_FEHLT } from '#lib/regeln/eintrag.ts';
 	import { faelligkeiten, type Faelligkeit } from '#lib/regeln/faelligkeit.ts';
 	import { speicherung } from './speicherung.svelte.ts';
 

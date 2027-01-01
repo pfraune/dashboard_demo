@@ -33,3 +33,20 @@ export function tageSpaeter(tag: Tag, anzahl: number): Tag {
 export function tageZwischen(von: Tag, bis: Tag): number {
 	return (Date.parse(`${bis}T00:00:00Z`) - Date.parse(`${von}T00:00:00Z`)) / 86_400_000;
 }
+
+/** Fehlt der Tag im Zielmonat, gilt dessen letzter Tag. */
+export function monateSpaeter(tag: Tag, anzahl: number): Tag {
+	const datum = new Date(`${tag}T00:00:00Z`);
+	const tagImMonat = datum.getUTCDate();
+	// Erst auf den Monatsersten, sonst wird aus dem 31. Februar der 3. März.
+	datum.setUTCDate(1);
+	datum.setUTCMonth(datum.getUTCMonth() + anzahl + 1, 0);
+	datum.setUTCDate(Math.min(tagImMonat, datum.getUTCDate()));
+	return datum.toISOString().slice(0, 10);
+}
+
+/** Zählt nur Jahr und Monat: Vom 31. Januar bis zum 1. Februar ist es ein Monat. */
+export function monateZwischen(von: Tag, bis: Tag): number {
+	const monate = (tag: Tag) => Number(tag.slice(0, 4)) * 12 + Number(tag.slice(5, 7));
+	return monate(bis) - monate(von);
+}

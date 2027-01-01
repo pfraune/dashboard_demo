@@ -2,7 +2,7 @@ import type { SubmitFunction } from '$app/forms';
 import { refreshAll } from '$app/navigation';
 import { createContext } from 'svelte';
 import { SvelteMap } from 'svelte/reactivity';
-import type { Angaben, Aufgabe } from '#lib/regeln/aufgaben.ts';
+import type { Eintrag } from '#lib/regeln/eintrag.ts';
 
 const NICHT_GESPEICHERT = 'Nicht gespeichert, erneut versuchen';
 const HOECHSTENS_WARTEN = 15_000;
@@ -24,6 +24,12 @@ interface Fehler {
 
 /** Was gespeichert wird: eine neue Aufgabe, das offene Formular oder das Kästchen der Aufgabe mit dieser Kennung */
 type Gegenstand = 'neueAufgabe' | 'formular' | number;
+
+/** Was im Formular gespeichert wurde */
+export type Aenderung = Partial<Eintrag> | 'geloescht';
+
+/** Aufgaben und Hausarbeiten zählen ihre Kennungen getrennt. */
+const schluessel = ({ art, id }: Pick<Eintrag, 'art' | 'id'>) => `${art}-${id}`;
 
 interface Haken {
 	erledigt: boolean;
@@ -56,7 +62,7 @@ export class Speicherung {
 	/** Angetippte Kästchen, bis der neue Stand geladen ist. */
 	#haken = new SvelteMap<number, Haken>();
 	/** Im Formular Gespeichertes, bis der neue Stand geladen ist. */
-	#aenderungen = new SvelteMap<number, Angaben | 'geloescht'>();
+	#aenderungen = new SvelteMap<string, Aenderung>();
 	#ausblenden: ReturnType<typeof setTimeout> | undefined;
 	#erneutLaden: ReturnType<typeof setTimeout> | undefined;
 	#lauf = 0;
@@ -144,15 +150,15 @@ export class Speicherung {
 		};
 	}
 
-	merkeAenderung(id: number, aenderung: Angaben | 'geloescht') {
-		this.#aenderungen.set(id, aenderung);
+	merkeAenderung(eintrag: Eintrag, aenderung: Aenderung) {
+		this.#aenderungen.set(schluessel(eintrag), aenderung);
 	}
 
-	/** Die geladenen Aufgaben mit allem, was seitdem gespeichert wurde. Sonst öffnet das Formular einen alten Stand. */
-	mitAenderungen(geladen: Aufgabe[]): Aufgabe[] {
-		return geladen.flatMap((aufgabe) => {
-			const aenderung = this.#aenderungen.get(aufgabe.id);
-			return aenderung === 'geloescht' ? [] : [{ ...aufgabe, ...aenderung }];
+	/** Die geladenen Einträge mit allem, was seitdem gespeichert wurde. Sonst öffnet das Formular einen alten Stand. */
+	mitAenderungen(geladen: Eintrag[]): Eintrag[] {
+		return geladen.flatMap((eintrag) => {
+			const aenderung = this.#aenderungen.get(schluessel(eintrag));
+			return aenderung === 'geloescht' ? [] : [{ ...eintrag, ...aenderung } as Eintrag];
 		});
 	}
 
@@ -208,8 +214,8 @@ export class Speicherung {
 		for (const [id, haken] of gespeichert) {
 			if (this.#haken.get(id) === haken) this.#haken.delete(id);
 		}
-		for (const [id, aenderung] of aenderungen) {
-			if (this.#aenderungen.get(id) === aenderung) this.#aenderungen.delete(id);
+		for (const [eintrag, aenderung] of aenderungen) {
+			if (this.#aenderungen.get(eintrag) === aenderung) this.#aenderungen.delete(eintrag);
 		}
 	}
 }

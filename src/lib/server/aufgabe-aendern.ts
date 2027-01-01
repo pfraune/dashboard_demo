@@ -1,7 +1,8 @@
 import { fail, type RequestEvent } from '@sveltejs/kit';
-import { TITEL_FEHLT } from '#lib/regeln/aufgaben.ts';
 import { istTag } from '#lib/regeln/datum.ts';
+import { TITEL_FEHLT } from '#lib/regeln/eintrag.ts';
 import { aendereAufgabe, istEndgueltigErledigt, loescheAufgabe } from './aufgaben.ts';
+import { textfelder } from './formulardaten.ts';
 
 const endgueltigErledigt = () => fail(409, { meldung: 'Diese Aufgabe ist endgültig erledigt' });
 
@@ -10,8 +11,7 @@ const endgueltigErledigt = () => fail(409, { meldung: 'Diese Aufgabe ist endgül
  * Anders als die Eingabezeile schickt das Formular ein festes Datum, weil es dort zu sehen ist.
  */
 export async function aendere({ request }: RequestEvent) {
-	const daten = await request.formData();
-	const text = (name: string) => String(daten.get(name) ?? '').trim();
+	const text = await textfelder(request);
 	const id = Number(text('id'));
 	const titel = text('titel');
 	const faelligAm = text('faellig') || null;

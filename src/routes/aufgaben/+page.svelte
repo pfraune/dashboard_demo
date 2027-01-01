@@ -1,5 +1,5 @@
 <script lang="ts">
-	import Aufgabenliste from '#lib/oberflaeche/Aufgabenliste.svelte';
+	import Eintragsliste from '#lib/oberflaeche/Eintragsliste.svelte';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -9,17 +9,17 @@
 <svelte:head><title>Aufgaben</title></svelte:head>
 
 <h1>Aufgaben</h1>
-<Aufgabenliste
+<Eintragsliste
 	titel="Mit Datum"
-	aufgaben={data.mitDatum}
+	eintraege={data.mitDatum}
 	{heute}
-	datumZeigen
+	einzelheiten
 	leer="Keine Aufgaben mit Datum."
 />
-<Aufgabenliste
+<Eintragsliste
 	titel="Ohne Datum"
-	aufgaben={data.ohneDatum}
+	eintraege={data.ohneDatum}
 	{heute}
 	leer="Keine Aufgaben ohne Datum."
 />
-<Aufgabenliste titel="Erledigt" aufgaben={data.erledigt} {heute} />
+<Eintragsliste titel="Erledigt" eintraege={data.erledigt} {heute} />

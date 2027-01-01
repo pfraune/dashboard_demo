@@ -1,5 +1,5 @@
 import { fail, type RequestEvent } from '@sveltejs/kit';
-import { TITEL_FEHLT } from '#lib/regeln/aufgaben.ts';
+import { TITEL_FEHLT } from '#lib/regeln/eintrag.ts';
 import { faelligAm, istFaelligkeit } from '#lib/regeln/faelligkeit.ts';
 import { speichereAufgabe } from './aufgaben.ts';
 import { heute } from './uhr.ts';
