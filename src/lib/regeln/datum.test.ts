@@ -1,0 +1,28 @@
+import { describe, expect, test } from 'vitest';
+import { tagInBerlin, tageSpaeter } from './datum';
+
+describe('Der heutige Tag richtet sich nach deutscher Zeit', () => {
+	test.each([
+		['im Winter kurz vor Mitternacht', '2027-01-01T22:59:59Z', '2027-01-01'],
+		['im Winter ab Mitternacht', '2027-01-01T23:00:00Z', '2027-01-02'],
+		['im Sommer kurz vor Mitternacht', '2027-07-01T21:59:59Z', '2027-07-01'],
+		['im Sommer ab Mitternacht', '2027-07-01T22:00:00Z', '2027-07-02'],
+		['zum Jahreswechsel', '2026-12-31T23:30:00Z', '2027-01-01']
+	])('%s', (_, zeitpunkt, tag) => {
+		expect(tagInBerlin(new Date(zeitpunkt))).toBe(tag);
+	});
+});
+
+describe('Der folgende Tag', () => {
+	test.each([
+		['zum Monatswechsel', '2027-01-31', '2027-02-01'],
+		['zum Jahreswechsel', '2026-12-31', '2027-01-01'],
+		['Ende Februar', '2027-02-28', '2027-03-01'],
+		['Ende Februar im Schaltjahr', '2028-02-28', '2028-02-29'],
+		['vor der Umstellung auf Sommerzeit', '2027-03-27', '2027-03-28'],
+		['am Tag der Umstellung auf Sommerzeit', '2027-03-28', '2027-03-29'],
+		['am Tag der Umstellung auf Winterzeit', '2027-10-31', '2027-11-01']
+	])('%s', (_, tag, folgetag) => {
+		expect(tageSpaeter(tag, 1)).toBe(folgetag);
+	});
+});

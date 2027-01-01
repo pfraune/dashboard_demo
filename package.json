@@ -1,0 +1,40 @@
+{
+	"name": "dashboard",
+	"version": "0.0.1",
+	"private": true,
+	"type": "module",
+	"engines": {
+		"node": "^24.13.0 || ^26.15.0"
+	},
+	"imports": {
+		"#lib/*": "./src/lib/*"
+	},
+	"scripts": {
+		"dev": "vite dev",
+		"build": "vite build",
+		"preview": "vite preview",
+		"prepare": "svelte-kit sync",
+		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
+		"test:regeln": "vitest run",
+		"test:browser": "vite build && playwright test",
+		"test": "npm run check && npm run test:regeln && npm run test:browser"
+	},
+	"dependencies": {
+		"better-sqlite3": "13.2.0"
+	},
+	"devDependencies": {
+		"@axe-core/playwright": "4.14.1",
+		"@fontsource-variable/figtree": "6.0.1",
+		"@playwright/test": "1.66.1",
+		"@sveltejs/adapter-node": "6.0.9",
+		"@sveltejs/kit": "3.7.1",
+		"@sveltejs/vite-plugin-svelte": "7.4.0",
+		"@types/better-sqlite3": "9.6.0",
+		"@types/node": "26.6.12",
+		"svelte": "5.64.0",
+		"svelte-check": "4.8.2",
+		"typescript": "6.0.3",
+		"vite": "8.4.6",
+		"vitest": "5.1.2"
+	}
+}
